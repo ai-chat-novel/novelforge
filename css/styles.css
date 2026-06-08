@@ -346,6 +346,24 @@ select.input-field optgroup.hidden { display: none; }
 }
 .toast.visible { opacity: 1; transform: translateX(-50%) translateY(0); }
 
+/* ============ SKILL CARD ============ */
+.skill-card-toggle {
+    border: 1px dashed var(--border); background: var(--bg3);
+    font-weight: 700; letter-spacing: 0.02em;
+}
+.skill-card-panel {
+    margin-top: 0.5rem; padding: 0.75rem;
+    background: var(--bg); border: 1px solid rgba(167,139,250,0.2);
+    border-radius: var(--radius-sm);
+}
+.skill-card-textarea {
+    font-family: 'Courier New', monospace !important;
+    font-size: 0.72rem !important; line-height: 1.5;
+    background: #0a0a12 !important; color: #a5f3a0 !important;
+    border: 1px solid rgba(74,222,128,0.2) !important;
+    letter-spacing: 0.01em;
+}
+
 .hidden { display: none !important; }
 
 /* ============ DESKTOP ============ */

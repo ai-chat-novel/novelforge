@@ -27,6 +27,7 @@ class NovelApp {
             worldSetting: '',
             writingStyle: '',
             rollingSummary: '',
+            skillCard: '',
             novelSections: [],
         };
     }
@@ -82,6 +83,7 @@ class NovelApp {
         document.getElementById('worldSetting').value = this.data.worldSetting;
         document.getElementById('worldStyle').value = this.data.writingStyle;
         document.getElementById('rollingSummary').value = this.data.rollingSummary;
+        document.getElementById('skillCard').value = this.data.skillCard;
 
         this.renderNovel();
         this.updateStats();
@@ -258,6 +260,19 @@ class NovelApp {
         this.toast('Summary saved ✓');
     }
 
+    toggleSkillCard() {
+        const panel = document.getElementById('skillCardPanel');
+        const arrow = document.getElementById('skillCardArrow');
+        panel.classList.toggle('hidden');
+        arrow.textContent = panel.classList.contains('hidden') ? '▼' : '▲';
+    }
+
+    saveSkillCard() {
+        this.data.skillCard = document.getElementById('skillCard').value;
+        this.save();
+        this.toast('Skill Card saved ✓');
+    }
+
     /* ---------- CONTEXT BUILDER ---------- */
     buildMessages(userMessage) {
         const msgs = [];
@@ -288,6 +303,14 @@ class NovelApp {
             msgs.push({
                 role: 'system',
                 content: `## STORY SO FAR (Summary)\n${this.data.rollingSummary}`
+            });
+        }
+
+        // Skill Card — inject current stats as context
+        if (this.data.skillCard.trim()) {
+            msgs.push({
+                role: 'system',
+                content: `## CURRENT SKILL CARD / GAME STATE\nReference these stats and update them in 「SYSTEM」 notifications when they change:\n\n${this.data.skillCard}`
             });
         }
 

@@ -9,7 +9,7 @@
     <link
         href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Lora:ital,wght@0,400;0,600;1,400&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="css/styles.css?v=6">
+    <link rel="stylesheet" href="css/styles.css?v=7">
 </head>
 
 <body>
@@ -131,6 +131,21 @@
                     <p class="field-hint">This gets sent as context so the AI remembers what happened.</p>
                     <textarea id="rollingSummary" class="input-area" rows="10"
                         placeholder="Summary will appear here as you write..."></textarea>
+                </div>
+
+                <!-- SKILL CARD TRACKER -->
+                <div class="form-group">
+                    <button class="btn btn-ghost btn-full skill-card-toggle" onclick="app.toggleSkillCard()">
+                        📊 Skill Card Tracker <span id="skillCardArrow">▼</span>
+                    </button>
+                    <div id="skillCardPanel" class="skill-card-panel hidden">
+                        <p class="field-hint">Track RPG stats, levels, inventories — sent to AI as context. Edit freely.</p>
+                        <textarea id="skillCard" class="input-area skill-card-textarea" rows="20"
+                            placeholder="Paste your Skill Card here... Stats, levels, inventory, bestiary, quest log — anything you want the AI to reference."></textarea>
+                        <button class="btn btn-secondary btn-full" style="margin-top:0.5rem" onclick="app.saveSkillCard()">
+                            💾 Save Skill Card
+                        </button>
+                    </div>
                 </div>
 
                 <div class="form-group">
@@ -270,7 +285,7 @@
         </div>
     </div>
 
-    <script src="js/app.js?v=6"></script>
+    <script src="js/app.js?v=7"></script>
 </body>
 
 </html>
