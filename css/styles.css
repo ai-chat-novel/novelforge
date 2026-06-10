@@ -364,6 +364,16 @@ select.input-field optgroup.hidden { display: none; }
     letter-spacing: 0.01em;
 }
 
+/* ============ PASTE SECTION ============ */
+.paste-section-panel {
+    margin-top: 0.5rem; padding: 0.75rem;
+    background: var(--bg3); border: 1px solid rgba(74,222,128,0.25);
+    border-radius: var(--radius-sm);
+}
+.paste-section-panel textarea {
+    min-height: 120px;
+}
+
 .hidden { display: none !important; }
 
 /* ============ DESKTOP ============ */

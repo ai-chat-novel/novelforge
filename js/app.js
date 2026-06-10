@@ -273,6 +273,79 @@ class NovelApp {
         this.toast('Skill Card saved ✓');
     }
 
+    /* ---------- COPY PROMPT TO CLIPBOARD ---------- */
+    copyPromptToClipboard(mode) {
+        const sceneInput = document.getElementById('sceneInput').value.trim();
+        let userMsg;
+
+        if (mode === 'scene' && sceneInput) {
+            userMsg = `Continue the novel. Here is the scene direction: ${sceneInput}\n\nWrite the next section following this direction. Stay in character and maintain the established writing style. DO NOT repeat any previous scenes or dialogue.`;
+        } else if (this.data.novelSections.length === 0) {
+            userMsg = sceneInput
+                ? `Begin the novel with this scene: ${sceneInput}\n\nWrite the opening section.`
+                : 'Begin the novel. Write the opening section — Day 1.';
+        } else {
+            const sectionCount = this.data.novelSections.length;
+            userMsg = sceneInput
+                ? `Continue the novel. Direction: ${sceneInput}\n\nDo NOT repeat any previous scenes. Introduce new events and conversations.`
+                : `Continue the novel from where we left off. This is section ${sectionCount + 1}.\n\nIMPORTANT: Write a COMPLETELY NEW scene that has NOT appeared before. Advance the plot.`;
+        }
+
+        const messages = this.buildMessages(userMsg);
+
+        // Format as readable text for pasting into chat
+        const formatted = messages.map(m => {
+            const label = m.role === 'system' ? '【SYSTEM】' : m.role === 'assistant' ? '【ASSISTANT】' : '【USER】';
+            return `${label}\n${m.content}`;
+        }).join('\n\n════════════════════════════════\n\n');
+
+        navigator.clipboard.writeText(formatted).then(() => {
+            this.toast('📋 Full prompt copied! Paste into DeepSeek/Qwen chat.');
+        }).catch(() => {
+            // Fallback for mobile
+            const ta = document.createElement('textarea');
+            ta.value = formatted;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            this.toast('📋 Prompt copied!');
+        });
+    }
+
+    /* ---------- PASTE SECTION MANUALLY ---------- */
+    togglePasteSection() {
+        document.getElementById('pasteSectionPanel').classList.toggle('hidden');
+    }
+
+    addPastedSection() {
+        const text = document.getElementById('pasteInput').value.trim();
+        if (!text) {
+            this.toast('Paste some text first!');
+            return;
+        }
+
+        const sceneDir = document.getElementById('sceneInput').value.trim();
+        this.data.novelSections.push({
+            text: text,
+            direction: sceneDir || '(manually pasted)',
+            timestamp: Date.now()
+        });
+        document.getElementById('pasteInput').value = '';
+        document.getElementById('sceneInput').value = '';
+        this.togglePasteSection();
+        this.save();
+        this.renderNovel();
+        this.updateStats();
+        this.toast('Section added ✓');
+
+        // Auto-summarize the pasted section if summary profile has a key
+        const summaryProfile = this.getSummaryProfile();
+        if (summaryProfile && summaryProfile.apiKey) {
+            this.autoSummarize(text, summaryProfile).catch(() => {});
+        }
+    }
+
     /* ---------- CONTEXT BUILDER ---------- */
     buildMessages(userMessage) {
         const msgs = [];

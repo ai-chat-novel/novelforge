@@ -9,7 +9,7 @@
     <link
         href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Lora:ital,wght@0,400;0,600;1,400&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="css/styles.css?v=7">
+    <link rel="stylesheet" href="css/styles.css?v=8">
 </head>
 
 <body>
@@ -63,6 +63,30 @@
                         <button class="btn btn-ghost" onclick="app.undoLast()">
                             ↩ Undo
                         </button>
+                    </div>
+                    <div class="controls-row buttons-row" style="margin-top:0.35rem">
+                        <button class="btn btn-ghost" onclick="app.copyPromptToClipboard('continue')" title="Copy the full prompt for Continue mode">
+                            📋 Copy Prompt
+                        </button>
+                        <button class="btn btn-ghost" onclick="app.copyPromptToClipboard('scene')" title="Copy the full prompt for Scene mode">
+                            📋 Copy Scene Prompt
+                        </button>
+                        <button class="btn btn-ghost" onclick="app.togglePasteSection()">
+                            📥 Paste Section
+                        </button>
+                    </div>
+                    <!-- Manual paste section -->
+                    <div id="pasteSectionPanel" class="paste-section-panel hidden">
+                        <textarea id="pasteInput" class="scene-input" rows="6"
+                            placeholder="Paste AI response here... This will be added as a new section to your novel."></textarea>
+                        <div class="controls-row buttons-row" style="margin-top:0.35rem">
+                            <button class="btn btn-primary" onclick="app.addPastedSection()">
+                                ✅ Add to Novel
+                            </button>
+                            <button class="btn btn-ghost" onclick="app.togglePasteSection()">
+                                Cancel
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -285,7 +309,7 @@
         </div>
     </div>
 
-    <script src="js/app.js?v=7"></script>
+    <script src="js/app.js?v=8"></script>
 </body>
 
 </html>
