@@ -1,89 +1,312 @@
 /* =============================================
-   NovelForge — Main App Logic (v5 - Profiles)
+   NovelForge — Main App Logic (v6 - IndexedDB + Collapsible)
    ============================================= */
 
 class NovelApp {
     constructor() {
-        this.data = this.load();
+        this.meta = null;           // settings, world, summary, profiles (small data)
+        this.sections = [];         // loaded section objects (header info only until expanded)
+        this.sectionTexts = {};     // cache: index -> full text (loaded on demand)
+        this.expandedSections = new Set(); // which sections are expanded
         this.generating = false;
-        this.init();
+        this.db = null;
+        this._saveMetaTimer = null;
+
+        this.boot();
     }
 
-    /* ---------- STORAGE ---------- */
+    /* ================================================================
+       INDEXEDDB LAYER
+       ================================================================ */
+
+    openDB() {
+        return new Promise((resolve, reject) => {
+            const req = indexedDB.open('NovelForgeDB', 1);
+            req.onupgradeneeded = (e) => {
+                const db = e.target.result;
+                if (!db.objectStoreNames.contains('meta')) {
+                    db.createObjectStore('meta');
+                }
+                if (!db.objectStoreNames.contains('sections')) {
+                    db.createObjectStore('sections', { keyPath: 'idx' });
+                }
+            };
+            req.onsuccess = (e) => resolve(e.target.result);
+            req.onerror = (e) => reject(e.target.error);
+        });
+    }
+
+    idbGet(storeName, key) {
+        return new Promise((resolve, reject) => {
+            const tx = this.db.transaction(storeName, 'readonly');
+            const req = tx.objectStore(storeName).get(key);
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+        });
+    }
+
+    idbPut(storeName, value, key) {
+        return new Promise((resolve, reject) => {
+            const tx = this.db.transaction(storeName, 'readwrite');
+            const store = tx.objectStore(storeName);
+            const req = key !== undefined ? store.put(value, key) : store.put(value);
+            req.onsuccess = () => resolve();
+            req.onerror = () => reject(req.error);
+        });
+    }
+
+    idbDelete(storeName, key) {
+        return new Promise((resolve, reject) => {
+            const tx = this.db.transaction(storeName, 'readwrite');
+            const req = tx.objectStore(storeName).delete(key);
+            req.onsuccess = () => resolve();
+            req.onerror = () => reject(req.error);
+        });
+    }
+
+    idbGetAll(storeName) {
+        return new Promise((resolve, reject) => {
+            const tx = this.db.transaction(storeName, 'readonly');
+            const req = tx.objectStore(storeName).getAll();
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+        });
+    }
+
+    idbClear(storeName) {
+        return new Promise((resolve, reject) => {
+            const tx = this.db.transaction(storeName, 'readwrite');
+            const req = tx.objectStore(storeName).clear();
+            req.onsuccess = () => resolve();
+            req.onerror = () => reject(req.error);
+        });
+    }
+
+    /* Batch write all sections (used for import) */
+    idbPutAllSections(sectionArray) {
+        return new Promise((resolve, reject) => {
+            const tx = this.db.transaction('sections', 'readwrite');
+            const store = tx.objectStore('sections');
+            sectionArray.forEach((s, i) => {
+                store.put({ idx: i, text: s.text, direction: s.direction || null, timestamp: s.timestamp || Date.now() });
+            });
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+        });
+    }
+
+    /* ================================================================
+       BOOT / MIGRATION
+       ================================================================ */
+
+    async boot() {
+        try {
+            this.db = await this.openDB();
+            await this.migrateFromLocalStorage();
+            this.meta = await this.loadMeta();
+            this.sections = await this.loadSectionHeaders();
+
+            // Auto-expand last 3 sections
+            const total = this.sections.length;
+            for (let i = Math.max(0, total - 3); i < total; i++) {
+                this.expandedSections.add(i);
+            }
+
+            this.init();
+        } catch (err) {
+            console.error('Boot failed:', err);
+            // Fallback: try loading from localStorage directly
+            this.meta = this.defaults();
+            this.sections = [];
+            this.init();
+        }
+    }
+
+    async migrateFromLocalStorage() {
+        try {
+            const raw = localStorage.getItem('novelforge');
+            if (!raw) return;
+
+            const parsed = JSON.parse(raw);
+            if (!parsed) return;
+
+            // Check if we already migrated (meta exists in IDB)
+            const existingMeta = await this.idbGet('meta', 'main');
+            if (existingMeta) {
+                // Already migrated, clean up localStorage
+                localStorage.removeItem('novelforge');
+                return;
+            }
+
+            // Extract sections
+            const sections = parsed.novelSections || [];
+            delete parsed.novelSections;
+
+            // Save meta (everything except sections)
+            const meta = { ...this.defaults() };
+            // Copy over all non-section fields
+            for (const key of Object.keys(parsed)) {
+                if (key !== 'novelSections') {
+                    meta[key] = parsed[key];
+                }
+            }
+            delete meta.novelSections; // meta should never have sections
+            await this.idbPut('meta', meta, 'main');
+
+            // Save each section individually
+            if (sections.length > 0) {
+                await this.idbPutAllSections(sections);
+            }
+
+            // Remove from localStorage to free space
+            localStorage.removeItem('novelforge');
+            console.log(`Migrated ${sections.length} sections from localStorage to IndexedDB`);
+        } catch (err) {
+            console.warn('Migration from localStorage failed:', err);
+        }
+    }
+
+    /* ================================================================
+       DEFAULTS / LOAD / SAVE
+       ================================================================ */
+
     defaults() {
         return {
-            // Profiles system
             apiProfiles: [
                 { id: 'or-free', name: 'OpenRouter Free', provider: 'openrouter', apiKey: '', model: 'deepseek/deepseek-v4-flash:free', baseUrl: '', proxyUrl: '' },
             ],
             activeWriteProfile: 'or-free',
             activeSummaryProfile: 'or-free',
-            // Global settings
             jbPrompt: '',
             maxTokens: 8192,
             temperature: 0.8,
-            // World
             characters: '',
             worldSetting: '',
             writingStyle: '',
             rollingSummary: '',
             skillCard: '',
-            novelSections: [],
         };
     }
 
-    load() {
-        try {
-            const saved = localStorage.getItem('novelforge');
-            if (!saved) return this.defaults();
-            const parsed = { ...this.defaults(), ...JSON.parse(saved) };
-            // Migration: if old format (no apiProfiles), create profiles from old data
-            if (!parsed.apiProfiles || parsed.apiProfiles.length === 0) {
-                parsed.apiProfiles = this.defaults().apiProfiles;
-                // Migrate old API key if present
-                if (parsed.apiKey) {
-                    parsed.apiProfiles[0].apiKey = parsed.apiKey;
-                }
-            }
-            return parsed;
-        } catch { return this.defaults(); }
+    async loadMeta() {
+        const saved = await this.idbGet('meta', 'main');
+        if (!saved) return this.defaults();
+        const merged = { ...this.defaults(), ...saved };
+        // Migration: ensure profiles exist
+        if (!merged.apiProfiles || merged.apiProfiles.length === 0) {
+            merged.apiProfiles = this.defaults().apiProfiles;
+        }
+        return merged;
     }
 
-    save() {
-        localStorage.setItem('novelforge', JSON.stringify(this.data));
+    async loadSectionHeaders() {
+        const all = await this.idbGetAll('sections');
+        // Sort by index
+        all.sort((a, b) => a.idx - b.idx);
+        // Build lightweight headers (text not kept in memory for collapsed sections)
+        return all.map(s => ({
+            idx: s.idx,
+            direction: s.direction,
+            timestamp: s.timestamp,
+            wordCount: s.text ? s.text.split(/\s+/).length : 0,
+            textPreview: s.text ? s.text.substring(0, 150).replace(/\n/g, ' ') + '...' : '',
+        }));
+    }
+
+    /* Save only meta (debounced) */
+    saveMeta() {
+        clearTimeout(this._saveMetaTimer);
+        this._saveMetaTimer = setTimeout(async () => {
+            try {
+                await this.idbPut('meta', { ...this.meta }, 'main');
+            } catch (err) {
+                console.error('saveMeta failed:', err);
+                this.toast('⚠️ Save failed! Storage error.');
+            }
+        }, 300);
+    }
+
+    /* Save meta immediately (for critical operations) */
+    async saveMetaSync() {
+        try {
+            await this.idbPut('meta', { ...this.meta }, 'main');
+        } catch (err) {
+            console.error('saveMetaSync failed:', err);
+            this.toast('⚠️ Save failed!');
+        }
+    }
+
+    /* Save a single section */
+    async saveSection(index, text, direction, timestamp) {
+        try {
+            await this.idbPut('sections', {
+                idx: index,
+                text: text,
+                direction: direction || null,
+                timestamp: timestamp || Date.now(),
+            });
+            // Update local header cache
+            if (index < this.sections.length) {
+                this.sections[index].wordCount = text.split(/\s+/).length;
+                this.sections[index].textPreview = text.substring(0, 150).replace(/\n/g, ' ') + '...';
+                this.sections[index].direction = direction || null;
+                this.sections[index].timestamp = timestamp || this.sections[index].timestamp;
+            }
+            // Update text cache
+            this.sectionTexts[index] = text;
+        } catch (err) {
+            console.error('saveSection failed:', err);
+            this.toast('⚠️ Section save failed!');
+        }
+    }
+
+    /* Load full text for a single section */
+    async loadSectionText(index) {
+        if (this.sectionTexts[index] !== undefined) return this.sectionTexts[index];
+        try {
+            const s = await this.idbGet('sections', index);
+            const text = s ? s.text : '';
+            this.sectionTexts[index] = text;
+            return text;
+        } catch (err) {
+            console.error('loadSectionText failed:', err);
+            return '';
+        }
     }
 
     /* ---------- PROFILE HELPERS ---------- */
     getProfile(id) {
-        return this.data.apiProfiles.find(p => p.id === id);
+        return this.meta.apiProfiles.find(p => p.id === id);
     }
 
     getWriteProfile() {
-        return this.getProfile(this.data.activeWriteProfile) || this.data.apiProfiles[0];
+        return this.getProfile(this.meta.activeWriteProfile) || this.meta.apiProfiles[0];
     }
 
     getSummaryProfile() {
-        return this.getProfile(this.data.activeSummaryProfile) || this.data.apiProfiles[0];
+        return this.getProfile(this.meta.activeSummaryProfile) || this.meta.apiProfiles[0];
     }
 
-    /* ---------- INIT ---------- */
+    /* ================================================================
+       INIT
+       ================================================================ */
+
     init() {
-        // Populate profile dropdowns
         this.renderProfileDropdowns();
         this.renderProfileCards();
 
         // Global settings
-        document.getElementById('jbPrompt').value = this.data.jbPrompt;
-        document.getElementById('maxTokens').value = this.data.maxTokens;
-        document.getElementById('temperature').value = this.data.temperature;
-        document.getElementById('tempValue').textContent = this.data.temperature;
+        document.getElementById('jbPrompt').value = this.meta.jbPrompt;
+        document.getElementById('maxTokens').value = this.meta.maxTokens;
+        document.getElementById('temperature').value = this.meta.temperature;
+        document.getElementById('tempValue').textContent = this.meta.temperature;
 
         // World
-        document.getElementById('worldCharacters').value = this.data.characters;
-        document.getElementById('worldSetting').value = this.data.worldSetting;
-        document.getElementById('worldStyle').value = this.data.writingStyle;
-        document.getElementById('rollingSummary').value = this.data.rollingSummary;
-        document.getElementById('skillCard').value = this.data.skillCard;
+        document.getElementById('worldCharacters').value = this.meta.characters;
+        document.getElementById('worldSetting').value = this.meta.worldSetting;
+        document.getElementById('worldStyle').value = this.meta.writingStyle;
+        document.getElementById('rollingSummary').value = this.meta.rollingSummary;
+        document.getElementById('skillCard').value = this.meta.skillCard;
 
         this.renderNovel();
         this.updateStats();
@@ -94,30 +317,33 @@ class NovelApp {
         });
     }
 
-    /* ---------- PROFILE UI ---------- */
+    /* ================================================================
+       PROFILE UI
+       ================================================================ */
+
     renderProfileDropdowns() {
         const writeSelect = document.getElementById('writeProfile');
         const summarySelect = document.getElementById('summaryProfile');
-        const opts = this.data.apiProfiles.map(p => {
+        const opts = this.meta.apiProfiles.map(p => {
             const icon = p.provider === 'openrouter' ? '⚡' : p.provider === 'nvidia' ? '🟢' : '🔗';
             return `<option value="${p.id}">${icon} ${p.name} (${p.model})</option>`;
         }).join('');
         writeSelect.innerHTML = opts;
         summarySelect.innerHTML = opts;
-        writeSelect.value = this.data.activeWriteProfile;
-        summarySelect.value = this.data.activeSummaryProfile;
+        writeSelect.value = this.meta.activeWriteProfile;
+        summarySelect.value = this.meta.activeSummaryProfile;
     }
 
     renderProfileCards() {
         const container = document.getElementById('profileCards');
-        if (this.data.apiProfiles.length === 0) {
+        if (this.meta.apiProfiles.length === 0) {
             container.innerHTML = '<p class="field-hint" style="text-align:center;padding:1rem">No profiles yet. Add one!</p>';
             return;
         }
-        container.innerHTML = this.data.apiProfiles.map(p => {
+        container.innerHTML = this.meta.apiProfiles.map(p => {
             const icon = p.provider === 'openrouter' ? '⚡' : p.provider === 'nvidia' ? '🟢' : '🔗';
-            const isWrite = p.id === this.data.activeWriteProfile;
-            const isSummary = p.id === this.data.activeSummaryProfile;
+            const isWrite = p.id === this.meta.activeWriteProfile;
+            const isSummary = p.id === this.meta.activeSummaryProfile;
             const badges = [];
             if (isWrite) badges.push('<span class="badge badge-write">✍️ Write</span>');
             if (isSummary) badges.push('<span class="badge badge-summary">📋 Summary</span>');
@@ -135,7 +361,7 @@ class NovelApp {
                     </div>
                     <div class="pc-actions">
                         <button class="btn btn-ghost btn-sm" onclick="app.editProfile('${p.id}')">✏️ Edit</button>
-                        <button class="btn btn-ghost btn-sm" onclick="app.deleteProfile('${p.id}')" ${this.data.apiProfiles.length <= 1 ? 'disabled' : ''}>🗑️</button>
+                        <button class="btn btn-ghost btn-sm" onclick="app.deleteProfile('${p.id}')" ${this.meta.apiProfiles.length <= 1 ? 'disabled' : ''}>🗑️</button>
                     </div>
                 </div>`;
         }).join('');
@@ -176,12 +402,11 @@ class NovelApp {
     }
 
     deleteProfile(id) {
-        if (this.data.apiProfiles.length <= 1) return;
-        this.data.apiProfiles = this.data.apiProfiles.filter(p => p.id !== id);
-        // Fix active selections if deleted
-        if (this.data.activeWriteProfile === id) this.data.activeWriteProfile = this.data.apiProfiles[0].id;
-        if (this.data.activeSummaryProfile === id) this.data.activeSummaryProfile = this.data.apiProfiles[0].id;
-        this.save();
+        if (this.meta.apiProfiles.length <= 1) return;
+        this.meta.apiProfiles = this.meta.apiProfiles.filter(p => p.id !== id);
+        if (this.meta.activeWriteProfile === id) this.meta.activeWriteProfile = this.meta.apiProfiles[0].id;
+        if (this.meta.activeSummaryProfile === id) this.meta.activeSummaryProfile = this.meta.apiProfiles[0].id;
+        this.saveMeta();
         this.renderProfileCards();
         this.renderProfileDropdowns();
         this.toast('Profile deleted');
@@ -210,26 +435,27 @@ class NovelApp {
 
         const existingId = document.getElementById('peId').value;
         if (existingId) {
-            // Update existing
             const p = this.getProfile(existingId);
             if (p) {
                 p.name = name; p.provider = provider; p.apiKey = apiKey;
                 p.model = model; p.baseUrl = baseUrl; p.proxyUrl = proxyUrl;
             }
         } else {
-            // Create new
             const id = 'p_' + Date.now();
-            this.data.apiProfiles.push({ id, name, provider, apiKey, model, baseUrl, proxyUrl });
+            this.meta.apiProfiles.push({ id, name, provider, apiKey, model, baseUrl, proxyUrl });
         }
 
-        this.save();
+        this.saveMeta();
         this.hideProfileEditor();
         this.renderProfileCards();
         this.renderProfileDropdowns();
         this.toast('Profile saved ✓');
     }
 
-    /* ---------- TABS ---------- */
+    /* ================================================================
+       TABS
+       ================================================================ */
+
     switchTab(tabId) {
         document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
         document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
@@ -237,26 +463,29 @@ class NovelApp {
         document.getElementById(`tab-${tabId}`).classList.add('active');
     }
 
-    /* ---------- SAVE HANDLERS ---------- */
+    /* ================================================================
+       SAVE HANDLERS
+       ================================================================ */
+
     saveGlobalSettings() {
-        this.data.jbPrompt = document.getElementById('jbPrompt').value;
-        this.data.maxTokens = parseInt(document.getElementById('maxTokens').value) || 8192;
-        this.data.temperature = parseFloat(document.getElementById('temperature').value) || 0.8;
-        this.save();
+        this.meta.jbPrompt = document.getElementById('jbPrompt').value;
+        this.meta.maxTokens = parseInt(document.getElementById('maxTokens').value) || 8192;
+        this.meta.temperature = parseFloat(document.getElementById('temperature').value) || 0.8;
+        this.saveMeta();
         this.toast('Global settings saved ✓');
     }
 
     saveWorld() {
-        this.data.characters = document.getElementById('worldCharacters').value;
-        this.data.worldSetting = document.getElementById('worldSetting').value;
-        this.data.writingStyle = document.getElementById('worldStyle').value;
-        this.save();
+        this.meta.characters = document.getElementById('worldCharacters').value;
+        this.meta.worldSetting = document.getElementById('worldSetting').value;
+        this.meta.writingStyle = document.getElementById('worldStyle').value;
+        this.saveMeta();
         this.toast('World saved ✓');
     }
 
     saveSummary() {
-        this.data.rollingSummary = document.getElementById('rollingSummary').value;
-        this.save();
+        this.meta.rollingSummary = document.getElementById('rollingSummary').value;
+        this.saveMeta();
         this.toast('Summary saved ✓');
     }
 
@@ -268,32 +497,34 @@ class NovelApp {
     }
 
     saveSkillCard() {
-        this.data.skillCard = document.getElementById('skillCard').value;
-        this.save();
+        this.meta.skillCard = document.getElementById('skillCard').value;
+        this.saveMeta();
         this.toast('Skill Card saved ✓');
     }
 
-    /* ---------- COPY PROMPT TO CLIPBOARD ---------- */
-    copyPromptToClipboard(mode) {
+    /* ================================================================
+       COPY PROMPT TO CLIPBOARD
+       ================================================================ */
+
+    async copyPromptToClipboard(mode) {
         const sceneInput = document.getElementById('sceneInput').value.trim();
         let userMsg;
 
         if (mode === 'scene' && sceneInput) {
             userMsg = `Continue the novel. Here is the scene direction: ${sceneInput}\n\nWrite the next section following this direction. Stay in character and maintain the established writing style. DO NOT repeat any previous scenes or dialogue.`;
-        } else if (this.data.novelSections.length === 0) {
+        } else if (this.sections.length === 0) {
             userMsg = sceneInput
                 ? `Begin the novel with this scene: ${sceneInput}\n\nWrite the opening section.`
                 : 'Begin the novel. Write the opening section — Day 1.';
         } else {
-            const sectionCount = this.data.novelSections.length;
+            const sectionCount = this.sections.length;
             userMsg = sceneInput
                 ? `Continue the novel. Direction: ${sceneInput}\n\nDo NOT repeat any previous scenes. Introduce new events and conversations.`
                 : `Continue the novel from where we left off. This is section ${sectionCount + 1}.\n\nIMPORTANT: Write a COMPLETELY NEW scene that has NOT appeared before. Advance the plot.`;
         }
 
-        const messages = this.buildMessages(userMsg);
+        const messages = await this.buildMessages(userMsg);
 
-        // Format as readable text for pasting into chat
         const formatted = messages.map(m => {
             const label = m.role === 'system' ? '【SYSTEM】' : m.role === 'assistant' ? '【ASSISTANT】' : '【USER】';
             return `${label}\n${m.content}`;
@@ -302,7 +533,6 @@ class NovelApp {
         navigator.clipboard.writeText(formatted).then(() => {
             this.toast('📋 Full prompt copied! Paste into DeepSeek/Qwen chat.');
         }).catch(() => {
-            // Fallback for mobile
             const ta = document.createElement('textarea');
             ta.value = formatted;
             document.body.appendChild(ta);
@@ -313,12 +543,15 @@ class NovelApp {
         });
     }
 
-    /* ---------- PASTE SECTION MANUALLY ---------- */
+    /* ================================================================
+       PASTE SECTION MANUALLY
+       ================================================================ */
+
     togglePasteSection() {
         document.getElementById('pasteSectionPanel').classList.toggle('hidden');
     }
 
-    addPastedSection() {
+    async addPastedSection() {
         const text = document.getElementById('pasteInput').value.trim();
         if (!text) {
             this.toast('Paste some text first!');
@@ -326,38 +559,53 @@ class NovelApp {
         }
 
         const sceneDir = document.getElementById('sceneInput').value.trim();
-        this.data.novelSections.push({
-            text: text,
+        const newIndex = this.sections.length;
+        const timestamp = Date.now();
+
+        // Save to IndexedDB
+        await this.saveSection(newIndex, text, sceneDir || '(manually pasted)', timestamp);
+
+        // Update local headers
+        this.sections.push({
+            idx: newIndex,
             direction: sceneDir || '(manually pasted)',
-            timestamp: Date.now()
+            timestamp: timestamp,
+            wordCount: text.split(/\s+/).length,
+            textPreview: text.substring(0, 150).replace(/\n/g, ' ') + '...',
         });
+
+        // Auto-expand the new section
+        this.expandedSections.add(newIndex);
+
         document.getElementById('pasteInput').value = '';
         document.getElementById('sceneInput').value = '';
         this.togglePasteSection();
-        this.save();
         this.renderNovel();
         this.updateStats();
         this.toast('Section added ✓');
 
-        // Auto-summarize the pasted section if summary profile has a key
+        // Auto-summarize
         const summaryProfile = this.getSummaryProfile();
         if (summaryProfile && summaryProfile.apiKey) {
             this.autoSummarize(text, summaryProfile).catch(() => {});
         }
     }
 
-    /* ---------- CONTEXT BUILDER ---------- */
-    buildMessages(userMessage) {
+    /* ================================================================
+       CONTEXT BUILDER (async — loads recent section texts)
+       ================================================================ */
+
+    async buildMessages(userMessage) {
         const msgs = [];
 
-        if (this.data.jbPrompt.trim()) {
-            msgs.push({ role: 'system', content: this.data.jbPrompt });
+        if (this.meta.jbPrompt.trim()) {
+            msgs.push({ role: 'system', content: this.meta.jbPrompt });
         }
 
         let worldCtx = '';
-        if (this.data.characters.trim()) worldCtx += `## CHARACTERS\n${this.data.characters}\n\n`;
-        if (this.data.worldSetting.trim()) worldCtx += `## WORLD & SETTING\n${this.data.worldSetting}\n\n`;
-        if (this.data.writingStyle.trim()) worldCtx += `## WRITING STYLE\n${this.data.writingStyle}\n\n`;
+        if (this.meta.characters.trim()) worldCtx += `## CHARACTERS\n${this.meta.characters}\n\n`;
+        if (this.meta.worldSetting.trim()) worldCtx += `## WORLD & SETTING\n${this.meta.worldSetting}\n\n`;
+        if (this.meta.writingStyle.trim()) worldCtx += `## WRITING STYLE\n${this.meta.writingStyle}\n\n`;
 
         if (worldCtx) {
             msgs.push({
@@ -372,43 +620,47 @@ class NovelApp {
             content: `CRITICAL WRITING RULES:\n- NEVER repeat dialogue, phrases, or scenes from previous sections.\n- NEVER use the phrase "one day at a time" again.\n- NEVER reuse the same scene structure (e.g. mess hall lunch → library study → dorm sleep).\n- Each section MUST introduce NEW events, NEW conversations, NEW character dynamics.\n- Advance the plot forward. Show new classes, new interactions, new incidents.\n- If previous sections covered lunch/library/dorm, the next section must show DIFFERENT activities.\n- Vary sentence structure, dialogue, and descriptions. No templates.\n- NEVER add "Notes for Continuity" or meta-commentary. You are writing the novel, not commenting on it.\n- NEVER say "Let me know if you'd like to adjust" — just write the story.\n- Sex/intimate scenes: Write with full anatomical detail using explicit words (cock, pussy, nipple, clit, etc). Never use euphemisms like "her entrance" or "his length". Describe physical sensations, fluids, skin contact, body reactions realistically. Never fade to black or skip over details.`
         });
 
-        if (this.data.rollingSummary.trim()) {
+        if (this.meta.rollingSummary.trim()) {
             msgs.push({
                 role: 'system',
-                content: `## STORY SO FAR (Summary)\n${this.data.rollingSummary}`
+                content: `## STORY SO FAR (Summary)\n${this.meta.rollingSummary}`
             });
         }
 
-        // Skill Card — inject current stats as context
-        if (this.data.skillCard.trim()) {
+        if (this.meta.skillCard.trim()) {
             msgs.push({
                 role: 'system',
-                content: `## CURRENT SKILL CARD / GAME STATE\nReference these stats and update them in 「SYSTEM」 notifications when they change:\n\n${this.data.skillCard}`
+                content: `## CURRENT SKILL CARD / GAME STATE\nReference these stats and update them in 「SYSTEM」 notifications when they change:\n\n${this.meta.skillCard}`
             });
         }
 
-        // Recent sections — truncate each to ~2000 chars to save context
-        const recent = this.data.novelSections.slice(-2);
-        if (recent.length > 0) {
-            let recentText = recent.map(s => {
+        // Recent sections — load last 2 from IndexedDB
+        const total = this.sections.length;
+        if (total > 0) {
+            const startIdx = Math.max(0, total - 2);
+            const recentParts = [];
+            for (let i = startIdx; i < total; i++) {
+                const text = await this.loadSectionText(i);
                 let block = '';
-                if (s.direction) block += `[Scene direction: ${s.direction}]\n`;
-                let text = s.text;
-                if (text.length > 2000) {
-                    text = '... [earlier content truncated] ...\n\n' + text.slice(-2000);
+                if (this.sections[i].direction) block += `[Scene direction: ${this.sections[i].direction}]\n`;
+                let truncated = text;
+                if (truncated.length > 2000) {
+                    truncated = '... [earlier content truncated] ...\n\n' + truncated.slice(-2000);
                 }
-                block += text;
-                return block;
-            }).join('\n\n---\n\n');
-
-            msgs.push({ role: 'assistant', content: recentText });
+                block += truncated;
+                recentParts.push(block);
+            }
+            msgs.push({ role: 'assistant', content: recentParts.join('\n\n---\n\n') });
         }
 
         msgs.push({ role: 'user', content: userMessage });
         return msgs;
     }
 
-    /* ---------- GENERATION ---------- */
+    /* ================================================================
+       GENERATION
+       ================================================================ */
+
     async generate(mode) {
         if (this.generating) return;
         const profile = this.getWriteProfile();
@@ -423,18 +675,18 @@ class NovelApp {
 
         if (mode === 'scene' && sceneInput) {
             userMsg = `Continue the novel. Here is the scene direction: ${sceneInput}\n\nWrite the next section following this direction. Stay in character and maintain the established writing style. DO NOT repeat any previous scenes or dialogue.`;
-        } else if (this.data.novelSections.length === 0) {
+        } else if (this.sections.length === 0) {
             userMsg = sceneInput
                 ? `Begin the novel with this scene: ${sceneInput}\n\nWrite the opening section.`
                 : 'Begin the novel. Write the opening section — Day 1.';
         } else {
-            const sectionCount = this.data.novelSections.length;
+            const sectionCount = this.sections.length;
             userMsg = sceneInput
                 ? `Continue the novel. Direction: ${sceneInput}\n\nDo NOT repeat any previous scenes. Introduce new events and conversations.`
                 : `Continue the novel from where we left off. This is section ${sectionCount + 1}.\n\nIMPORTANT: Write a COMPLETELY NEW scene that has NOT appeared before. Advance the plot. Introduce a new event, a new conversation topic, or a new character interaction. DO NOT reuse any dialogue or scene structure from previous sections. Show something the reader hasn't seen yet.`;
         }
 
-        const messages = this.buildMessages(userMsg);
+        const messages = await this.buildMessages(userMsg);
         this.generating = true;
         this.setGenStatus(true, 'Writing...');
         this.disableControls(true);
@@ -443,19 +695,31 @@ class NovelApp {
             const response = await this.callAPIWithProfile(messages, profile);
 
             if (response) {
-                this.data.novelSections.push({
-                    text: response,
+                const newIndex = this.sections.length;
+                const timestamp = Date.now();
+
+                // Save section to IndexedDB
+                await this.saveSection(newIndex, response, sceneInput || null, timestamp);
+
+                // Update local headers
+                this.sections.push({
+                    idx: newIndex,
                     direction: sceneInput || null,
-                    timestamp: Date.now()
+                    timestamp: timestamp,
+                    wordCount: response.split(/\s+/).length,
+                    textPreview: response.substring(0, 150).replace(/\n/g, ' ') + '...',
                 });
+
+                // Auto-expand the new section
+                this.expandedSections.add(newIndex);
+
                 document.getElementById('sceneInput').value = '';
-                this.save();
                 this.renderNovel();
 
                 // Auto-save response to file
-                this.autoSaveResponse(response, this.data.novelSections.length);
+                this.autoSaveResponse(response, this.sections.length);
 
-                // Auto-summarize using SUMMARY profile (cheaper model)
+                // Auto-summarize
                 const summaryProfile = this.getSummaryProfile();
                 if (summaryProfile && summaryProfile.apiKey) {
                     this.setGenStatus(true, 'Summarizing...');
@@ -494,8 +758,8 @@ class NovelApp {
         const bodyObj = {
             model: profile.model,
             messages: messages,
-            max_tokens: this.data.maxTokens,
-            temperature: this.data.temperature,
+            max_tokens: this.meta.maxTokens,
+            temperature: this.meta.temperature,
         };
         if (provider === 'nvidia') {
             bodyObj.chat_template_kwargs = { enable_thinking: true, thinking: true };
@@ -512,7 +776,6 @@ class NovelApp {
                 'X-Title': 'NovelForge',
             };
         } else {
-            // Route through CORS proxy
             fetchUrl = profile.proxyUrl;
             if (!fetchUrl) throw new Error('Set CORS Proxy URL in your profile for non-OpenRouter providers!');
             headers = {
@@ -533,7 +796,6 @@ class NovelApp {
             throw new Error(err.error?.message || err.detail || `API Error ${res.status}`);
         }
 
-        // Proxied calls return SSE stream; OpenRouter returns JSON
         if (provider !== 'openrouter') {
             return await this.readSSEStream(res);
         }
@@ -555,7 +817,6 @@ class NovelApp {
 
             buffer += decoder.decode(value, { stream: true });
             const lines = buffer.split('\n');
-            // Keep the last potentially incomplete line in buffer
             buffer = lines.pop() || '';
 
             for (const line of lines) {
@@ -607,41 +868,137 @@ class NovelApp {
 
             const summary = await this.callAPIWithProfile(summaryPrompt, summaryProfile);
             if (summary) {
-                const sectionNum = this.data.novelSections.length;
+                const sectionNum = this.sections.length;
                 const newEntry = `\n\n[Section ${sectionNum}] ${summary.trim()}`;
-                this.data.rollingSummary = (this.data.rollingSummary + newEntry).trim();
-                document.getElementById('rollingSummary').value = this.data.rollingSummary;
-                this.save();
+                this.meta.rollingSummary = (this.meta.rollingSummary + newEntry).trim();
+                document.getElementById('rollingSummary').value = this.meta.rollingSummary;
+                this.saveMeta();
             }
         } catch (err) {
             console.warn('Auto-summarize failed:', err);
         }
     }
 
-    /* ---------- RENDER NOVEL ---------- */
+    /* ================================================================
+       RENDER NOVEL — COLLAPSIBLE SECTIONS
+       ================================================================ */
+
     renderNovel() {
         const output = document.getElementById('novelOutput');
-        if (this.data.novelSections.length === 0) {
+        if (this.sections.length === 0) {
             output.innerHTML = `
                 <div class="novel-empty">
                     <div class="empty-icon">📖</div>
                     <h3>Your Novel Starts Here</h3>
                     <p>Set up your world in the 🌍 World tab, then come back and start writing!</p>
                 </div>`;
+            // Hide toolbar
+            const toolbar = document.getElementById('novelToolbar');
+            if (toolbar) toolbar.classList.add('hidden');
             return;
         }
 
-        output.innerHTML = this.data.novelSections.map((s, i) => {
+        // Show toolbar
+        const toolbar = document.getElementById('novelToolbar');
+        if (toolbar) toolbar.classList.remove('hidden');
+
+        output.innerHTML = this.sections.map((s, i) => {
             const date = new Date(s.timestamp).toLocaleDateString();
-            const parsedText = this.parseMd(s.text);
+            const isExpanded = this.expandedSections.has(i);
+            const chevron = isExpanded ? '▲' : '▼';
+            const dirPreview = s.direction ? ` · 🎬 ${s.direction.substring(0, 50)}${s.direction.length > 50 ? '…' : ''}` : '';
+
             return `
-                <div class="novel-section">
-                    <div class="section-meta">Section ${i + 1} · ${date}</div>
-                    ${s.direction ? `<div class="section-direction">🎬 ${s.direction}</div>` : ''}
-                    ${parsedText}
+                <div class="novel-section ${isExpanded ? 'section-expanded' : 'section-collapsed'}" data-section-idx="${i}">
+                    <div class="section-header" onclick="app.toggleSection(${i})">
+                        <div class="section-header-left">
+                            <span class="section-num">§${i + 1}</span>
+                            <span class="section-header-info">
+                                <span class="section-header-date">${date}</span>
+                                <span class="section-header-words">${s.wordCount.toLocaleString()} words</span>
+                                ${dirPreview ? `<span class="section-header-dir">${dirPreview}</span>` : ''}
+                            </span>
+                        </div>
+                        <span class="section-chevron">${chevron}</span>
+                    </div>
+                    <div class="section-body" id="section-body-${i}">
+                        ${isExpanded ? this.renderSectionContent(i, s) : ''}
+                    </div>
                 </div>`;
         }).join('');
 
+        // Auto-scroll to bottom if last section is expanded
+        if (this.expandedSections.has(this.sections.length - 1)) {
+            requestAnimationFrame(() => {
+                output.scrollTop = output.scrollHeight;
+            });
+        }
+    }
+
+    renderSectionContent(index, header) {
+        const text = this.sectionTexts[index];
+        if (text === undefined) {
+            // Text not loaded yet — show loading placeholder, then fetch
+            this.loadSectionText(index).then(t => {
+                const body = document.getElementById(`section-body-${index}`);
+                if (body) {
+                    body.innerHTML = this.formatSectionBody(header, t);
+                }
+            });
+            return '<div class="section-loading">Loading...</div>';
+        }
+        return this.formatSectionBody(header, text);
+    }
+
+    formatSectionBody(header, text) {
+        const dirHtml = header.direction ? `<div class="section-direction">🎬 ${header.direction}</div>` : '';
+        return `${dirHtml}${this.parseMd(text)}`;
+    }
+
+    async toggleSection(index) {
+        if (this.expandedSections.has(index)) {
+            // Collapse
+            this.expandedSections.delete(index);
+            const section = document.querySelector(`[data-section-idx="${index}"]`);
+            const body = document.getElementById(`section-body-${index}`);
+            const chevron = section.querySelector('.section-chevron');
+            if (section) section.classList.replace('section-expanded', 'section-collapsed');
+            if (body) body.innerHTML = '';
+            if (chevron) chevron.textContent = '▼';
+        } else {
+            // Expand
+            this.expandedSections.add(index);
+            const section = document.querySelector(`[data-section-idx="${index}"]`);
+            const body = document.getElementById(`section-body-${index}`);
+            const chevron = section.querySelector('.section-chevron');
+            if (section) section.classList.replace('section-collapsed', 'section-expanded');
+            if (chevron) chevron.textContent = '▲';
+
+            // Load text
+            const text = await this.loadSectionText(index);
+            if (body) {
+                body.innerHTML = this.formatSectionBody(this.sections[index], text);
+            }
+        }
+    }
+
+    collapseAll() {
+        this.expandedSections.clear();
+        this.renderNovel();
+        this.toast('All sections collapsed');
+    }
+
+    expandAll() {
+        // Expand all and load all texts
+        for (let i = 0; i < this.sections.length; i++) {
+            this.expandedSections.add(i);
+        }
+        this.renderNovel();
+        this.toast('All sections expanded');
+    }
+
+    scrollToLatest() {
+        const output = document.getElementById('novelOutput');
         output.scrollTop = output.scrollHeight;
     }
 
@@ -661,7 +1018,10 @@ class NovelApp {
             .join('');
     }
 
-    /* ---------- UI HELPERS ---------- */
+    /* ================================================================
+       UI HELPERS
+       ================================================================ */
+
     setGenStatus(show, text) {
         const el = document.getElementById('genStatus');
         el.classList.toggle('hidden', !show);
@@ -682,10 +1042,13 @@ class NovelApp {
         setTimeout(() => { el.classList.remove('visible'); setTimeout(() => el.remove(), 300); }, 2500);
     }
 
-    undoLast() {
-        if (this.data.novelSections.length === 0) return;
-        this.data.novelSections.pop();
-        this.save();
+    async undoLast() {
+        if (this.sections.length === 0) return;
+        const lastIdx = this.sections.length - 1;
+        await this.idbDelete('sections', lastIdx);
+        this.sections.pop();
+        delete this.sectionTexts[lastIdx];
+        this.expandedSections.delete(lastIdx);
         this.renderNovel();
         this.updateStats();
         this.toast('Last section removed');
@@ -693,50 +1056,115 @@ class NovelApp {
 
     /* ---------- STATS ---------- */
     updateStats() {
-        const totalWords = this.data.novelSections.reduce((sum, s) => sum + s.text.split(/\s+/).length, 0);
+        const totalWords = this.sections.reduce((sum, s) => sum + s.wordCount, 0);
         document.getElementById('statNovelWords').textContent = totalWords.toLocaleString() + ' words';
-        document.getElementById('statChapters').textContent = this.data.novelSections.length;
+        document.getElementById('statChapters').textContent = this.sections.length;
 
-        const contextSize = (this.data.characters + this.data.worldSetting + this.data.writingStyle + this.data.rollingSummary).length;
+        const contextSize = (this.meta.characters + this.meta.worldSetting + this.meta.writingStyle + this.meta.rollingSummary).length;
         document.getElementById('statContext').textContent = `~${Math.round(contextSize / 4).toLocaleString()} tokens`;
+
+        // Storage size estimate
+        const storageEl = document.getElementById('statStorage');
+        if (storageEl) {
+            // Estimate: sum of all word counts * ~6 bytes per word average
+            const estimateBytes = totalWords * 6 + contextSize + JSON.stringify(this.meta).length;
+            storageEl.textContent = this.formatBytes(estimateBytes);
+        }
     }
 
-    previewContext() {
+    formatBytes(bytes) {
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    }
+
+    async previewContext() {
         const preview = document.getElementById('contextPreview');
         preview.classList.toggle('hidden');
         if (!preview.classList.contains('hidden')) {
-            const msgs = this.buildMessages('[Your next prompt here]');
+            const msgs = await this.buildMessages('[Your next prompt here]');
             preview.textContent = msgs.map(m => `[${m.role.toUpperCase()}]\n${m.content}`).join('\n\n---\n\n');
         }
     }
 
-    /* ---------- EXPORT / IMPORT ---------- */
-    exportNovel() {
-        const text = this.data.novelSections.map((s, i) => {
+    /* ================================================================
+       EXPORT / IMPORT  — Full project, all sections from IndexedDB
+       ================================================================ */
+
+    async exportNovel() {
+        this.toast('Preparing export...');
+        const allSections = await this.idbGetAll('sections');
+        allSections.sort((a, b) => a.idx - b.idx);
+
+        const text = allSections.map((s, i) => {
             let block = `=== Section ${i + 1} ===\n`;
             if (s.direction) block += `Direction: ${s.direction}\n`;
             block += `\n${s.text}\n`;
             return block;
         }).join('\n\n');
+
         this.downloadFile('novelforge_novel.txt', text, 'text/plain');
+        this.toast('Novel exported ✓');
     }
 
-    exportAll() {
-        this.downloadFile('novelforge_backup.json', JSON.stringify(this.data, null, 2), 'application/json');
+    async exportAll() {
+        this.toast('Preparing full backup...');
+        const allSections = await this.idbGetAll('sections');
+        allSections.sort((a, b) => a.idx - b.idx);
+
+        // Reconstruct the original format for backwards compatibility
+        const exportData = {
+            ...this.meta,
+            novelSections: allSections.map(s => ({
+                text: s.text,
+                direction: s.direction,
+                timestamp: s.timestamp,
+            })),
+        };
+
+        this.downloadFile('novelforge_backup.json', JSON.stringify(exportData, null, 2), 'application/json');
+        this.toast('Full backup exported ✓');
     }
 
     importAll(event) {
         const file = event.target.files[0];
         if (!file) return;
         const reader = new FileReader();
-        reader.onload = (e) => {
+        reader.onload = async (e) => {
             try {
                 const imported = JSON.parse(e.target.result);
-                this.data = { ...this.defaults(), ...imported };
-                this.save();
+                const sections = imported.novelSections || [];
+                delete imported.novelSections;
+
+                // Save meta
+                const newMeta = { ...this.defaults(), ...imported };
+                delete newMeta.novelSections;
+                this.meta = newMeta;
+                await this.saveMetaSync();
+
+                // Clear existing sections, write new ones
+                await this.idbClear('sections');
+                this.sectionTexts = {};
+                this.expandedSections.clear();
+
+                if (sections.length > 0) {
+                    await this.idbPutAllSections(sections);
+                }
+
+                // Reload headers
+                this.sections = await this.loadSectionHeaders();
+
+                // Auto-expand last 3
+                for (let i = Math.max(0, this.sections.length - 3); i < this.sections.length; i++) {
+                    this.expandedSections.add(i);
+                }
+
                 this.init();
-                this.toast('Project imported ✓');
-            } catch { this.toast('Invalid JSON file'); }
+                this.toast(`Project imported ✓ (${sections.length} sections)`);
+            } catch (err) {
+                console.error('Import failed:', err);
+                this.toast('Invalid JSON file');
+            }
         };
         reader.readAsText(file);
     }
@@ -750,33 +1178,44 @@ class NovelApp {
         URL.revokeObjectURL(a.href);
     }
 
-    /* ---------- CLEAR ---------- */
-    clearNovel() {
+    /* ================================================================
+       CLEAR
+       ================================================================ */
+
+    async clearNovel() {
         if (!this._clearNovelConfirm) {
             this._clearNovelConfirm = true;
             this.toast('Tap again to confirm clear');
             setTimeout(() => this._clearNovelConfirm = false, 3000);
             return;
         }
-        this.data.novelSections = [];
-        this.data.rollingSummary = '';
+        await this.idbClear('sections');
+        this.sections = [];
+        this.sectionTexts = {};
+        this.expandedSections.clear();
+        this.meta.rollingSummary = '';
         document.getElementById('rollingSummary').value = '';
-        this.save();
+        this.saveMeta();
         this.renderNovel();
         this.updateStats();
         this.toast('Novel cleared');
         this._clearNovelConfirm = false;
     }
 
-    clearAll() {
+    async clearAll() {
         if (!this._clearAllConfirm) {
             this._clearAllConfirm = true;
             this.toast('Tap again to confirm FULL reset');
             setTimeout(() => this._clearAllConfirm = false, 3000);
             return;
         }
-        this.data = this.defaults();
-        this.save();
+        await this.idbClear('sections');
+        await this.idbClear('meta');
+        this.meta = this.defaults();
+        this.sections = [];
+        this.sectionTexts = {};
+        this.expandedSections.clear();
+        await this.saveMetaSync();
         this.init();
         this.toast('Everything reset');
         this._clearAllConfirm = false;

@@ -9,7 +9,7 @@
     <link
         href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Lora:ital,wght@0,400;0,600;1,400&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="css/styles.css?v=8">
+    <link rel="stylesheet" href="css/styles.css?v=9">
 </head>
 
 <body>
@@ -33,6 +33,17 @@
         <!-- ============ NOVEL TAB ============ -->
         <div id="tab-novel" class="tab-content active">
             <div class="novel-container">
+                <!-- Section Toolbar -->
+                <div id="novelToolbar" class="novel-toolbar hidden">
+                    <div class="toolbar-left">
+                        <button class="btn btn-ghost btn-sm" onclick="app.collapseAll()" title="Collapse all sections">⊟ Collapse All</button>
+                        <button class="btn btn-ghost btn-sm" onclick="app.expandAll()" title="Expand all sections">⊞ Expand All</button>
+                    </div>
+                    <div class="toolbar-right">
+                        <span class="toolbar-count" id="toolbarCount"></span>
+                        <button class="btn btn-ghost btn-sm" onclick="app.scrollToLatest()" title="Scroll to latest">↓ Latest</button>
+                    </div>
+                </div>
                 <!-- Novel Output -->
                 <div id="novelOutput" class="novel-output">
                     <div class="novel-empty">
@@ -141,12 +152,16 @@
                         <span class="pill-value" id="statNovelWords">0 words</span>
                     </div>
                     <div class="stat-pill">
-                        <span class="pill-label">Chapters</span>
+                        <span class="pill-label">Sections</span>
                         <span class="pill-value" id="statChapters">0</span>
                     </div>
                     <div class="stat-pill">
                         <span class="pill-label">Context Size</span>
                         <span class="pill-value" id="statContext">~0 tokens</span>
+                    </div>
+                    <div class="stat-pill">
+                        <span class="pill-label">Storage</span>
+                        <span class="pill-value" id="statStorage">—</span>
                     </div>
                 </div>
 
@@ -309,7 +324,7 @@
         </div>
     </div>
 
-    <script src="js/app.js?v=8"></script>
+    <script src="js/app.js?v=9"></script>
 </body>
 
 </html>
