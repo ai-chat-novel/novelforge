@@ -185,6 +185,20 @@ class NovelApp {
             writingStyle: '',
             rollingSummary: '',
             skillCard: '',
+            contextInjections: [
+                {
+                    id: 'ci_novelist',
+                    name: 'Novelist Preamble',
+                    content: 'You are a creative novelist. Stay consistent with ALL world details provided.',
+                    enabled: false
+                },
+                {
+                    id: 'ci_antirepeat',
+                    name: 'Anti-Repetition Rules',
+                    content: 'CRITICAL WRITING RULES:\n- NEVER repeat dialogue, phrases, or scenes from previous sections.\n- Each section MUST introduce NEW events, NEW conversations, NEW character dynamics.\n- Advance the plot forward. Show new interactions, new incidents.\n- Vary sentence structure, dialogue, and descriptions. No templates.\n- NEVER add "Notes for Continuity" or meta-commentary. You are writing the novel, not commenting on it.\n- NEVER say "Let me know if you\'d like to adjust" — just write the story.',
+                    enabled: false
+                },
+            ],
         };
     }
 
@@ -310,6 +324,7 @@ class NovelApp {
 
         this.renderNovel();
         this.updateStats();
+        this.renderInjections();
 
         // Listeners
         document.getElementById('temperature').addEventListener('input', (e) => {
@@ -503,6 +518,114 @@ class NovelApp {
     }
 
     /* ================================================================
+       CONTEXT INJECTIONS — User-controlled system prompts
+       ================================================================ */
+
+    renderInjections() {
+        const container = document.getElementById('injectionsContainer');
+        if (!container) return;
+        const injections = this.meta.contextInjections || [];
+
+        if (injections.length === 0) {
+            container.innerHTML = '<p class="field-hint" style="text-align:center;padding:0.75rem">No injections yet. Add one to include custom system messages in your prompts.</p>';
+            return;
+        }
+
+        container.innerHTML = injections.map(ci => {
+            const preview = ci.content.length > 80 ? ci.content.substring(0, 80) + '…' : ci.content;
+            return `
+                <div class="injection-card ${ci.enabled ? 'injection-enabled' : 'injection-disabled'}">
+                    <div class="injection-header">
+                        <label class="injection-toggle">
+                            <input type="checkbox" ${ci.enabled ? 'checked' : ''}
+                                onchange="app.toggleInjection('${ci.id}', this.checked)">
+                            <span class="injection-name">${ci.name}</span>
+                        </label>
+                        <div class="injection-actions">
+                            <button class="btn btn-ghost btn-sm" onclick="app.editInjection('${ci.id}')">✏️</button>
+                            <button class="btn btn-ghost btn-sm" onclick="app.deleteInjection('${ci.id}')">🗑️</button>
+                        </div>
+                    </div>
+                    <div class="injection-preview">${preview}</div>
+                </div>`;
+        }).join('');
+    }
+
+    toggleInjection(id, enabled) {
+        const ci = (this.meta.contextInjections || []).find(c => c.id === id);
+        if (ci) {
+            ci.enabled = enabled;
+            this.saveMeta();
+            this.renderInjections();
+        }
+    }
+
+    showInjectionEditor(id) {
+        const editor = document.getElementById('injectionEditor');
+        editor.classList.remove('hidden');
+        if (id) {
+            const ci = (this.meta.contextInjections || []).find(c => c.id === id);
+            if (!ci) return;
+            document.getElementById('ieTitle').textContent = 'Edit Injection';
+            document.getElementById('ieId').value = ci.id;
+            document.getElementById('ieName').value = ci.name;
+            document.getElementById('ieContent').value = ci.content;
+        } else {
+            document.getElementById('ieTitle').textContent = 'New Injection';
+            document.getElementById('ieId').value = '';
+            document.getElementById('ieName').value = '';
+            document.getElementById('ieContent').value = '';
+        }
+    }
+
+    hideInjectionEditor() {
+        document.getElementById('injectionEditor').classList.add('hidden');
+    }
+
+    editInjection(id) {
+        this.showInjectionEditor(id);
+    }
+
+    saveInjection() {
+        const name = document.getElementById('ieName').value.trim();
+        const content = document.getElementById('ieContent').value.trim();
+        if (!name || !content) {
+            this.toast('Name and content are required!');
+            return;
+        }
+
+        if (!this.meta.contextInjections) this.meta.contextInjections = [];
+
+        const existingId = document.getElementById('ieId').value;
+        if (existingId) {
+            const ci = this.meta.contextInjections.find(c => c.id === existingId);
+            if (ci) {
+                ci.name = name;
+                ci.content = content;
+            }
+        } else {
+            this.meta.contextInjections.push({
+                id: 'ci_' + Date.now(),
+                name: name,
+                content: content,
+                enabled: true,
+            });
+        }
+
+        this.saveMeta();
+        this.hideInjectionEditor();
+        this.renderInjections();
+        this.toast('Injection saved ✓');
+    }
+
+    deleteInjection(id) {
+        this.meta.contextInjections = (this.meta.contextInjections || []).filter(c => c.id !== id);
+        this.saveMeta();
+        this.renderInjections();
+        this.toast('Injection deleted');
+    }
+
+    /* ================================================================
        COPY PROMPT TO CLIPBOARD
        ================================================================ */
 
@@ -598,28 +721,30 @@ class NovelApp {
     async buildMessages(userMessage) {
         const msgs = [];
 
+        // 1. JB / System prompt (user-written)
         if (this.meta.jbPrompt.trim()) {
             msgs.push({ role: 'system', content: this.meta.jbPrompt });
         }
 
+        // 2. World context (only user-written fields, no auto preamble)
         let worldCtx = '';
         if (this.meta.characters.trim()) worldCtx += `## CHARACTERS\n${this.meta.characters}\n\n`;
         if (this.meta.worldSetting.trim()) worldCtx += `## WORLD & SETTING\n${this.meta.worldSetting}\n\n`;
         if (this.meta.writingStyle.trim()) worldCtx += `## WRITING STYLE\n${this.meta.writingStyle}\n\n`;
 
         if (worldCtx) {
-            msgs.push({
-                role: 'system',
-                content: `You are a creative novelist. Here is the world you are writing in. Stay consistent with ALL details below:\n\n${worldCtx}`
-            });
+            msgs.push({ role: 'system', content: worldCtx.trim() });
         }
 
-        // Anti-repetition directive
-        msgs.push({
-            role: 'system',
-            content: `CRITICAL WRITING RULES:\n- NEVER repeat dialogue, phrases, or scenes from previous sections.\n- NEVER use the phrase "one day at a time" again.\n- NEVER reuse the same scene structure (e.g. mess hall lunch → library study → dorm sleep).\n- Each section MUST introduce NEW events, NEW conversations, NEW character dynamics.\n- Advance the plot forward. Show new classes, new interactions, new incidents.\n- If previous sections covered lunch/library/dorm, the next section must show DIFFERENT activities.\n- Vary sentence structure, dialogue, and descriptions. No templates.\n- NEVER add "Notes for Continuity" or meta-commentary. You are writing the novel, not commenting on it.\n- NEVER say "Let me know if you'd like to adjust" — just write the story.\n- Sex/intimate scenes: Write with full anatomical detail using explicit words (cock, pussy, nipple, clit, etc). Never use euphemisms like "her entrance" or "his length". Describe physical sensations, fluids, skin contact, body reactions realistically. Never fade to black or skip over details.`
-        });
+        // 3. Context Injections — only ENABLED ones, fully user-controlled
+        const injections = this.meta.contextInjections || [];
+        for (const ci of injections) {
+            if (ci.enabled && ci.content.trim()) {
+                msgs.push({ role: 'system', content: ci.content });
+            }
+        }
 
+        // 4. Rolling summary (user-written / auto-generated)
         if (this.meta.rollingSummary.trim()) {
             msgs.push({
                 role: 'system',
@@ -627,6 +752,7 @@ class NovelApp {
             });
         }
 
+        // 5. Skill card (user-written)
         if (this.meta.skillCard.trim()) {
             msgs.push({
                 role: 'system',
@@ -634,7 +760,7 @@ class NovelApp {
             });
         }
 
-        // Recent sections — load last 2 from IndexedDB
+        // 6. Recent sections — load last 2 from IndexedDB
         const total = this.sections.length;
         if (total > 0) {
             const startIdx = Math.max(0, total - 2);
@@ -653,6 +779,7 @@ class NovelApp {
             msgs.push({ role: 'assistant', content: recentParts.join('\n\n---\n\n') });
         }
 
+        // 7. User message
         msgs.push({ role: 'user', content: userMessage });
         return msgs;
     }

@@ -9,7 +9,7 @@
     <link
         href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Lora:ital,wght@0,400;0,600;1,400&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="css/styles.css?v=9">
+    <link rel="stylesheet" href="css/styles.css?v=10">
 </head>
 
 <body>
@@ -299,6 +299,38 @@
 
                 <hr class="divider">
 
+                <!-- ====== CONTEXT INJECTIONS ====== -->
+                <div class="form-group">
+                    <label>💉 Context Injections</label>
+                    <p class="field-hint">Custom system messages injected into every prompt. Toggle ON/OFF per injection. Only enabled ones are sent — nothing is auto-added behind your back.</p>
+                </div>
+                <div id="injectionsContainer"></div>
+                <button class="btn btn-secondary btn-full" style="margin-bottom:1rem" onclick="app.showInjectionEditor()">
+                    ➕ Add New Injection
+                </button>
+
+                <!-- Injection Editor (hidden by default) -->
+                <div id="injectionEditor" class="profile-editor hidden">
+                    <h3 id="ieTitle">New Injection</h3>
+                    <input type="hidden" id="ieId">
+                    <div class="form-group">
+                        <label>📛 Name</label>
+                        <input type="text" id="ieName" class="input-field" placeholder="e.g. Anti-Repetition Rules">
+                    </div>
+                    <div class="form-group">
+                        <label>📝 Content</label>
+                        <p class="field-hint">This text is sent as a system message when enabled.</p>
+                        <textarea id="ieContent" class="input-area" rows="6"
+                            placeholder="Write the system instruction here..."></textarea>
+                    </div>
+                    <div class="controls-row buttons-row">
+                        <button class="btn btn-primary" onclick="app.saveInjection()">💾 Save</button>
+                        <button class="btn btn-ghost" onclick="app.hideInjectionEditor()">Cancel</button>
+                    </div>
+                </div>
+
+                <hr class="divider">
+
                 <div class="danger-zone">
                     <h3>📤 Export / Import</h3>
                     <div class="controls-row buttons-row">
@@ -324,7 +356,7 @@
         </div>
     </div>
 
-    <script src="js/app.js?v=9"></script>
+    <script src="js/app.js?v=10"></script>
 </body>
 
 </html>

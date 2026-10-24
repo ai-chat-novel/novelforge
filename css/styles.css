@@ -516,3 +516,59 @@ select.input-field optgroup.hidden { display: none; }
     font-style: italic;
 }
 
+/* ============ CONTEXT INJECTION CARDS ============ */
+.injection-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 0.65rem 0.75rem;
+    margin-bottom: 0.4rem;
+    transition: border-color 0.2s, opacity 0.2s;
+}
+.injection-card.injection-enabled {
+    border-color: rgba(74, 222, 128, 0.3);
+}
+.injection-card.injection-disabled {
+    opacity: 0.55;
+}
+.injection-card:hover {
+    border-color: rgba(167, 139, 250, 0.3);
+    opacity: 1;
+}
+.injection-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.25rem;
+}
+.injection-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    cursor: pointer;
+}
+.injection-toggle input[type="checkbox"] {
+    accent-color: var(--success);
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+}
+.injection-name {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--text);
+}
+.injection-disabled .injection-name {
+    color: var(--text2);
+}
+.injection-actions {
+    display: flex;
+    gap: 0.2rem;
+}
+.injection-preview {
+    font-size: 0.7rem;
+    color: var(--text3);
+    line-height: 1.4;
+    padding-left: 1.6rem;
+    word-break: break-word;
+}
