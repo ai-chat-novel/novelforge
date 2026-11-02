@@ -760,26 +760,7 @@ class NovelApp {
             });
         }
 
-        // 6. Recent sections — load last 2 from IndexedDB
-        const total = this.sections.length;
-        if (total > 0) {
-            const startIdx = Math.max(0, total - 2);
-            const recentParts = [];
-            for (let i = startIdx; i < total; i++) {
-                const text = await this.loadSectionText(i);
-                let block = '';
-                if (this.sections[i].direction) block += `[Scene direction: ${this.sections[i].direction}]\n`;
-                let truncated = text;
-                if (truncated.length > 2000) {
-                    truncated = '... [earlier content truncated] ...\n\n' + truncated.slice(-2000);
-                }
-                block += truncated;
-                recentParts.push(block);
-            }
-            msgs.push({ role: 'assistant', content: recentParts.join('\n\n---\n\n') });
-        }
-
-        // 7. User message
+        // 6. User message
         msgs.push({ role: 'user', content: userMessage });
         return msgs;
     }
