@@ -4,359 +4,507 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>NovelForge — AI Novel Writer</title>
+    <title>NovelForge — Studio</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link
-        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Lora:ital,wght@0,400;0,600;1,400&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Lora:ital,wght@0,400;0,600;1,400&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="css/styles.css?v=10">
+    <link rel="stylesheet" href="css/styles.css?v=11">
 </head>
 
 <body>
     <div class="app">
-        <!-- Tab Navigation -->
-        <nav class="tab-bar">
-            <button class="tab active" data-tab="novel" onclick="app.switchTab('novel')">
-                <span class="tab-icon">✍️</span><span class="tab-label">Novel</span>
-            </button>
-            <button class="tab" data-tab="world" onclick="app.switchTab('world')">
-                <span class="tab-icon">🌍</span><span class="tab-label">World</span>
-            </button>
-            <button class="tab" data-tab="summary" onclick="app.switchTab('summary')">
-                <span class="tab-icon">📋</span><span class="tab-label">Context</span>
-            </button>
-            <button class="tab" data-tab="settings" onclick="app.switchTab('settings')">
-                <span class="tab-icon">⚙️</span><span class="tab-label">Settings</span>
-            </button>
-        </nav>
+        <!-- Top Navigation -->
+        <header class="topbar">
+            <div class="brand">
+                <span class="brand-mark">NF</span>
+                <span class="brand-name">NovelForge</span>
+            </div>
+            <nav class="tab-bar" role="tablist">
+                <button class="tab active" data-tab="novel" onclick="app.switchTab('novel')">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+                        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+                    </svg>
+                    <span>Novel</span>
+                </button>
+                <button class="tab" data-tab="cast" onclick="app.switchTab('cast')">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                        <circle cx="9" cy="7" r="4" />
+                        <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                        <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                    </svg>
+                    <span>Cast</span>
+                </button>
+                <button class="tab" data-tab="world" onclick="app.switchTab('world')">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                        <circle cx="12" cy="12" r="10" />
+                        <line x1="2" y1="12" x2="22" y2="12" />
+                        <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+                    </svg>
+                    <span>World</span>
+                </button>
+                <button class="tab" data-tab="context" onclick="app.switchTab('context')">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                        <polyline points="14 2 14 8 20 8" />
+                        <line x1="16" y1="13" x2="8" y2="13" />
+                        <line x1="16" y1="17" x2="8" y2="17" />
+                    </svg>
+                    <span>Context</span>
+                </button>
+                <button class="tab" data-tab="settings" onclick="app.switchTab('settings')">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                        <circle cx="12" cy="12" r="3" />
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                    </svg>
+                    <span>Settings</span>
+                </button>
+            </nav>
+            <div class="topbar-meta" id="topbarStats">0 words</div>
+        </header>
 
         <!-- ============ NOVEL TAB ============ -->
-        <div id="tab-novel" class="tab-content active">
+        <section id="tab-novel" class="tab-content active">
             <div class="novel-container">
-                <!-- Section Toolbar -->
                 <div id="novelToolbar" class="novel-toolbar hidden">
-                    <div class="toolbar-left">
-                        <button class="btn btn-ghost btn-sm" onclick="app.collapseAll()" title="Collapse all sections">⊟ Collapse All</button>
-                        <button class="btn btn-ghost btn-sm" onclick="app.expandAll()" title="Expand all sections">⊞ Expand All</button>
+                    <div class="toolbar-group">
+                        <button class="btn btn-ghost btn-sm" onclick="app.collapseAll()">Collapse All</button>
+                        <button class="btn btn-ghost btn-sm" onclick="app.expandAll()">Expand All</button>
                     </div>
-                    <div class="toolbar-right">
+                    <div class="toolbar-group">
                         <span class="toolbar-count" id="toolbarCount"></span>
-                        <button class="btn btn-ghost btn-sm" onclick="app.scrollToLatest()" title="Scroll to latest">↓ Latest</button>
-                    </div>
-                </div>
-                <!-- Novel Output -->
-                <div id="novelOutput" class="novel-output">
-                    <div class="novel-empty">
-                        <div class="empty-icon">📖</div>
-                        <h3>Your Novel Starts Here</h3>
-                        <p>Set up your world in the 🌍 World tab, then come back and start writing!</p>
+                        <button class="btn btn-ghost btn-sm" onclick="app.scrollToLatest()">Latest</button>
                     </div>
                 </div>
 
-                <!-- Generation Controls -->
-                <div class="novel-controls">
-                    <div id="genStatus" class="gen-status hidden">
-                        <div class="gen-spinner"></div>
-                        <span id="genStatusText">Generating...</span>
+                <div id="novelOutput" class="novel-output">
+                    <div class="empty-state">
+                        <h3>Blank Manuscript</h3>
+                        <p>Set up your Cast and World, paste a scene direction from Brain 2 below, and copy your Writer prompt.</p>
                     </div>
-                    <div class="controls-row">
-                        <textarea id="sceneInput" class="scene-input"
-                            placeholder="Scene direction (optional)... e.g. 'Mandy discovers the hidden library' or just leave empty to continue"
-                            rows="2"></textarea>
-                    </div>
-                    <div class="controls-row buttons-row">
-                        <button id="btnContinue" class="btn btn-primary" onclick="app.generate('continue')">
-                            ▶ Continue
-                        </button>
-                        <button id="btnScene" class="btn btn-secondary" onclick="app.generate('scene')">
-                            🎬 Direct Scene
-                        </button>
-                        <button class="btn btn-ghost" onclick="app.undoLast()">
-                            ↩ Undo
-                        </button>
-                    </div>
-                    <div class="controls-row buttons-row" style="margin-top:0.35rem">
-                        <button class="btn btn-ghost" onclick="app.copyPromptToClipboard('continue')" title="Copy the full prompt for Continue mode">
-                            📋 Copy Prompt
-                        </button>
-                        <button class="btn btn-ghost" onclick="app.copyPromptToClipboard('scene')" title="Copy the full prompt for Scene mode">
-                            📋 Copy Scene Prompt
-                        </button>
-                        <button class="btn btn-ghost" onclick="app.togglePasteSection()">
-                            📥 Paste Section
-                        </button>
-                    </div>
-                    <!-- Manual paste section -->
-                    <div id="pasteSectionPanel" class="paste-section-panel hidden">
-                        <textarea id="pasteInput" class="scene-input" rows="6"
-                            placeholder="Paste AI response here... This will be added as a new section to your novel."></textarea>
-                        <div class="controls-row buttons-row" style="margin-top:0.35rem">
-                            <button class="btn btn-primary" onclick="app.addPastedSection()">
-                                ✅ Add to Novel
+                </div>
+
+                <!-- Workflow Dock -->
+                <div class="workflow-dock">
+                    <div class="dock-inner">
+                        <textarea id="sceneInput" class="input-area dock-direction" rows="2"
+                            placeholder="Scene direction from Brain 2 (maps directly to {{DIRECTION}})..."
+                            oninput="app.onDirectionInput()"></textarea>
+
+                        <div class="dock-actions">
+                            <button class="btn btn-primary" onclick="app.copyBuiltPrompt('writer')">
+                                Copy Writer Prompt
                             </button>
-                            <button class="btn btn-ghost" onclick="app.togglePasteSection()">
-                                Cancel
+                            <button class="btn btn-secondary" onclick="app.copyBuiltPrompt('director')">
+                                Copy Director Packet
                             </button>
+                            <button class="btn btn-ghost" id="btnTogglePaste" onclick="app.togglePastePanel()">
+                                Paste Response
+                            </button>
+                            <button class="btn btn-ghost btn-icon-only" onclick="app.undoLast()" title="Remove last section">
+                                Undo
+                            </button>
+                        </div>
+
+                        <!-- One-Paste Auto-Split Drawer -->
+                        <div id="pastePanel" class="paste-drawer hidden">
+                            <div class="paste-drawer-header">
+                                <span class="label-sm">Paste Full Writer Output</span>
+                                <span id="splitStatusBadge" class="status-badge">Waiting for paste</span>
+                            </div>
+                            <textarea id="pasteRawInput" class="input-area mono-sm" rows="5"
+                                placeholder="Paste the Writer AI's full reply here. If it contains your summary markers, prose and summary will split automatically below."
+                                oninput="app.parsePastedResponse()"></textarea>
+
+                            <div class="split-grid">
+                                <div class="split-col">
+                                    <div class="split-col-header">
+                                        <label for="pasteScenePreview">Scene Prose (Editable)</label>
+                                        <span id="pasteSceneWords" class="muted-xs">0 words</span>
+                                    </div>
+                                    <textarea id="pasteScenePreview" class="input-area" rows="5"
+                                        placeholder="Extracted scene text..."
+                                        oninput="app.updatePasteWordCount()"></textarea>
+                                </div>
+                                <div class="split-col">
+                                    <div class="split-col-header">
+                                        <label for="pasteSummaryPreview">Summary Entry to Append (Editable)</label>
+                                        <span class="muted-xs">Appends to Rolling Summary</span>
+                                    </div>
+                                    <textarea id="pasteSummaryPreview" class="input-area mono-sm" rows="5"
+                                        placeholder="Extracted summary entry (optional — leave blank to skip append)..."></textarea>
+                                </div>
+                            </div>
+
+                            <div class="dock-actions" style="margin-top:0.6rem">
+                                <button class="btn btn-primary" onclick="app.commitPastedResponse()">
+                                    Add Scene &amp; Append Summary
+                                </button>
+                                <button class="btn btn-ghost" onclick="app.togglePastePanel(false)">
+                                    Cancel
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
             </div>
-        </div>
+        </section>
+
+        <!-- ============ CAST TAB ============ -->
+        <section id="tab-cast" class="tab-content">
+            <div class="panel-scroll wide-panel">
+                <div class="panel-header-row">
+                    <div>
+                        <h2>Cast &amp; Visual Gallery</h2>
+                        <p class="panel-desc">Store character portraits and sheets locally. Only cards toggled ON are inserted into <code>{{CAST}}</code>.</p>
+                    </div>
+                    <button class="btn btn-primary" onclick="app.openCastEditor()">+ Add Character</button>
+                </div>
+
+                <div class="cast-toolbar">
+                    <input type="text" id="castSearch" class="input-field cast-search"
+                        placeholder="Filter by name, tag, or detail..." oninput="app.renderCast()">
+                    <div class="filter-pills">
+                        <button class="pill active" data-filter="all" onclick="app.setCastFilter('all')">All</button>
+                        <button class="pill" data-filter="active" onclick="app.setCastFilter('active')">In Prompt</button>
+                        <button class="pill" data-filter="gallery" onclick="app.setCastFilter('gallery')">Gallery Only</button>
+                    </div>
+                </div>
+
+                <div id="castGrid" class="cast-grid"></div>
+            </div>
+        </section>
 
         <!-- ============ WORLD TAB ============ -->
-        <div id="tab-world" class="tab-content">
+        <section id="tab-world" class="tab-content">
             <div class="panel-scroll">
                 <div class="panel-header">
-                    <h2>🌍 World Builder</h2>
-                    <p class="panel-desc">Define your world once. This context is ALWAYS sent to the AI.</p>
+                    <h2>World, Style &amp; State</h2>
+                    <p class="panel-desc">Every field maps cleanly to its own blueprint slot. Auto-saves as you type.</p>
                 </div>
 
                 <div class="form-group">
-                    <label>📝 Characters</label>
-                    <p class="field-hint">Define all characters with appearance, personality, relationships.</p>
-                    <textarea id="worldCharacters" class="input-area" rows="8"
-                        placeholder="Mandy — 18, white hair, golden eyes, quiet but fierce. Transfer student at the Academy.&#10;&#10;Kael — 19, dark hair, silver eyes, top student. Rivals with Mandy but secretly protective.&#10;&#10;Professor Vex — 40s, stern, teaches Combat Arts. Has a mysterious past..."></textarea>
-                </div>
-
-                <div class="form-group">
-                    <label>🏰 World & Setting</label>
-                    <p class="field-hint">The world rules, locations, magic system, academy structure.</p>
+                    <div class="label-row">
+                        <label for="worldSetting">World &amp; Setting</label>
+                        <code class="slot-tag">{{WORLD}}</code>
+                    </div>
+                    <p class="field-hint">Magic rules, academy structure, factions, geography, lore laws.</p>
                     <textarea id="worldSetting" class="input-area" rows="8"
-                        placeholder="Arcane Academy — Elite school for gifted students. 8 years of study across 4 tiers.&#10;&#10;Magic System — Elemental affinity discovered at age 12. Rare dual-affinity users exist.&#10;&#10;Setting — Medieval fantasy with some modern elements. Academy is on a floating island..."></textarea>
+                        placeholder="Define your world rules, locations, magic system..."
+                        oninput="app.bindMetaField('worldSetting', this.value)"></textarea>
                 </div>
 
                 <div class="form-group">
-                    <label>✒️ Writing Style</label>
-                    <p class="field-hint">Pacing, perspective, tone, what to include/avoid.</p>
+                    <div class="label-row">
+                        <label for="worldStyle">Writing Style</label>
+                        <code class="slot-tag">{{STYLE}}</code>
+                    </div>
+                    <p class="field-hint">POV, pacing, dialogue tone, humor, fade-to-black boundaries.</p>
                     <textarea id="worldStyle" class="input-area" rows="6"
-                        placeholder="Write in 3rd person limited (Mandy's POV). Slow paced, rich descriptions.&#10;&#10;Include: inner thoughts, sensory details, dialogue with personality.&#10;Avoid: rushing plot, info dumps, breaking character.&#10;&#10;Spicy scenes should be detailed and tasteful. Don't skip or fade to black."></textarea>
+                        placeholder="3rd person limited, snappy banter, slow-grind tension..."
+                        oninput="app.bindMetaField('writingStyle', this.value)"></textarea>
                 </div>
 
-                <button class="btn btn-primary btn-full" onclick="app.saveWorld()">
-                    💾 Save World
-                </button>
-            </div>
-        </div>
+                <div class="form-group">
+                    <div class="label-row">
+                        <label for="arcGoal">Current Arc Plan (Master Brain Patch)</label>
+                        <code class="slot-tag">{{ARC_GOAL}}</code>
+                    </div>
+                    <p class="field-hint">Paste the current 25–33% arc outline from Brain 1 here. Great for feeding Brain 2 (Director).</p>
+                    <textarea id="arcGoal" class="input-area" rows="7"
+                        placeholder="Paste current arc beats, mysteries, and target ending state..."
+                        oninput="app.bindMetaField('arcGoal', this.value)"></textarea>
+                </div>
 
-        <!-- ============ SUMMARY/CONTEXT TAB ============ -->
-        <div id="tab-summary" class="tab-content">
+                <div class="form-group">
+                    <div class="label-row">
+                        <label for="storyState">Live Story State / Mystery Board</label>
+                        <code class="slot-tag">{{STATE}}</code>
+                    </div>
+                    <p class="field-hint">Current date/location, planted clues, who knows what secrets, active bets, slow-grind stages, or RPG stats.</p>
+                    <textarea id="storyState" class="input-area mono-sm" rows="9"
+                        placeholder="Date: Year 1, Week 1&#10;Secrets: Only Shorey knows Mandy has 9 elements.&#10;Active Clues: ...&#10;Active Bets: ..."
+                        oninput="app.bindMetaField('storyState', this.value)"></textarea>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============ CONTEXT TAB ============ -->
+        <section id="tab-context" class="tab-content">
             <div class="panel-scroll">
                 <div class="panel-header">
-                    <h2>📋 Rolling Context</h2>
-                    <p class="panel-desc">Auto-generated summary of your story so far. Edit if needed.</p>
+                    <h2>Rolling Context &amp; Live Preview</h2>
+                    <p class="panel-desc">Track story length, edit your appendable log, and inspect the exact text copied to your clipboard.</p>
                 </div>
 
-                <div class="context-stats">
-                    <div class="stat-pill">
-                        <span class="pill-label">Novel Length</span>
-                        <span class="pill-value" id="statNovelWords">0 words</span>
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <span class="stat-label">Novel Length</span>
+                        <span class="stat-value" id="statNovelWords">0 words</span>
                     </div>
-                    <div class="stat-pill">
-                        <span class="pill-label">Sections</span>
-                        <span class="pill-value" id="statChapters">0</span>
+                    <div class="stat-card">
+                        <span class="stat-label">Sections</span>
+                        <span class="stat-value" id="statChapters">0</span>
                     </div>
-                    <div class="stat-pill">
-                        <span class="pill-label">Context Size</span>
-                        <span class="pill-value" id="statContext">~0 tokens</span>
+                    <div class="stat-card">
+                        <span class="stat-label">Writer Prompt</span>
+                        <span class="stat-value" id="statWriterTokens">~0 tok</span>
                     </div>
-                    <div class="stat-pill">
-                        <span class="pill-label">Storage</span>
-                        <span class="pill-value" id="statStorage">—</span>
-                    </div>
-                </div>
-
-                <div class="form-group">
-                    <label>📖 Story Summary (auto-updated)</label>
-                    <p class="field-hint">This gets sent as context so the AI remembers what happened.</p>
-                    <textarea id="rollingSummary" class="input-area" rows="10"
-                        placeholder="Summary will appear here as you write..."></textarea>
-                </div>
-
-                <!-- SKILL CARD TRACKER -->
-                <div class="form-group">
-                    <button class="btn btn-ghost btn-full skill-card-toggle" onclick="app.toggleSkillCard()">
-                        📊 Skill Card Tracker <span id="skillCardArrow">▼</span>
-                    </button>
-                    <div id="skillCardPanel" class="skill-card-panel hidden">
-                        <p class="field-hint">Track RPG stats, levels, inventories — sent to AI as context. Edit freely.</p>
-                        <textarea id="skillCard" class="input-area skill-card-textarea" rows="20"
-                            placeholder="Paste your Skill Card here... Stats, levels, inventory, bestiary, quest log — anything you want the AI to reference."></textarea>
-                        <button class="btn btn-secondary btn-full" style="margin-top:0.5rem" onclick="app.saveSkillCard()">
-                            💾 Save Skill Card
-                        </button>
+                    <div class="stat-card">
+                        <span class="stat-label">Active Cast</span>
+                        <span class="stat-value" id="statCastCount">0 / 0</span>
                     </div>
                 </div>
 
                 <div class="form-group">
-                    <label>🔍 What AI Sees Each Call</label>
-                    <p class="field-hint">Preview of the full context being sent.</p>
-                    <button class="btn btn-ghost btn-full" onclick="app.previewContext()">👁️ Preview Full
-                        Context</button>
-                    <div id="contextPreview" class="context-preview hidden"></div>
+                    <div class="label-row">
+                        <label for="recentProseCount">Recent Prose Sliding Window</label>
+                        <code class="slot-tag">{{RECENT_PROSE}}</code>
+                    </div>
+                    <p class="field-hint">Include the last N sections verbatim in fresh Writer chats to preserve prose rhythm and seamless transitions.</p>
+                    <div class="segmented" id="recentProseSelector">
+                        <button class="seg-btn" data-val="0" onclick="app.setRecentProseCount(0)">Off (0)</button>
+                        <button class="seg-btn" data-val="1" onclick="app.setRecentProseCount(1)">Last 1</button>
+                        <button class="seg-btn" data-val="2" onclick="app.setRecentProseCount(2)">Last 2</button>
+                        <button class="seg-btn" data-val="3" onclick="app.setRecentProseCount(3)">Last 3</button>
+                    </div>
                 </div>
 
-                <button class="btn btn-secondary btn-full" onclick="app.saveSummary()">
-                    💾 Save Summary Edits
-                </button>
+                <div class="form-group">
+                    <div class="label-row">
+                        <label for="rollingSummary">Rolling Story Summary</label>
+                        <code class="slot-tag">{{SUMMARY}}</code>
+                    </div>
+                    <p class="field-hint">Appendable chronological log. New entries auto-append at the bottom when you use Paste Response.</p>
+                    <textarea id="rollingSummary" class="input-area mono-sm" rows="12"
+                        placeholder="[§1 | Year 1, Day 1 | Academy Gate]&#10;- Events: ...&#10;- Clues &amp; Secrets: ...&#10;- Dynamics: ...&#10;- End State: ..."
+                        oninput="app.bindMetaField('rollingSummary', this.value)"></textarea>
+                </div>
+
+                <div class="form-group">
+                    <div class="label-row">
+                        <label>Exact Clipboard Preview</label>
+                        <div class="toolbar-group">
+                            <button class="btn btn-ghost btn-sm" onclick="app.refreshPreview('writer')">Preview Writer</button>
+                            <button class="btn btn-ghost btn-sm" onclick="app.refreshPreview('director')">Preview Director</button>
+                            <button class="btn btn-ghost btn-sm" onclick="app.hidePreview()">Hide</button>
+                        </div>
+                    </div>
+                    <p class="field-hint">100% literal output — nothing hidden is ever added outside your blueprint.</p>
+                    <pre id="contextPreview" class="code-preview hidden"></pre>
+                </div>
             </div>
-        </div>
+        </section>
 
         <!-- ============ SETTINGS TAB ============ -->
-        <div id="tab-settings" class="tab-content">
+        <section id="tab-settings" class="tab-content">
             <div class="panel-scroll">
                 <div class="panel-header">
-                    <h2>⚙️ Settings</h2>
-                    <p class="panel-desc">API configuration and system prompts.</p>
+                    <h2>Prompt Blueprints &amp; Settings</h2>
+                    <p class="panel-desc">Full transparency. Edit every instruction, slot layout, marker, and handoff spec.</p>
                 </div>
 
-                <!-- ====== ACTIVE PROFILES ====== -->
+                <!-- System Prompt -->
                 <div class="form-group">
-                    <label>✍️ Writing Model</label>
-                    <select id="writeProfile" class="input-field" onchange="app.data.activeWriteProfile=this.value;app.save()">
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label>📋 Summary Model</label>
-                    <p class="field-hint">Uses a cheaper/free model for auto-summarization to save costs.</p>
-                    <select id="summaryProfile" class="input-field" onchange="app.data.activeSummaryProfile=this.value;app.save()">
-                    </select>
+                    <div class="label-row">
+                        <label for="jbPrompt">System Prompt</label>
+                        <code class="slot-tag">{{SYSTEM}}</code>
+                    </div>
+                    <p class="field-hint">Your core system prompt / persona instructions.</p>
+                    <textarea id="jbPrompt" class="input-area" rows="6"
+                        placeholder="Paste your system instructions here..."
+                        oninput="app.bindMetaField('jbPrompt', this.value)"></textarea>
                 </div>
 
                 <hr class="divider">
 
-                <!-- ====== SAVED PROFILES ====== -->
+                <!-- Context Injections -->
                 <div class="form-group">
-                    <label>🗂️ API Profiles</label>
-                    <p class="field-hint">Save multiple API configs. Pick one for writing, another for summary.</p>
-                </div>
-                <div id="profileCards"></div>
-                <button class="btn btn-secondary btn-full" style="margin-bottom:1rem" onclick="app.showProfileEditor()">
-                    ➕ Add New Profile
-                </button>
-
-                <!-- Profile Editor (hidden by default) -->
-                <div id="profileEditor" class="profile-editor hidden">
-                    <h3 id="profileEditorTitle">New Profile</h3>
-                    <input type="hidden" id="peId">
-                    <div class="form-group">
-                        <label>📛 Profile Name</label>
-                        <input type="text" id="peName" class="input-field" placeholder="e.g. Novita DeepSeek Pro">
+                    <div class="label-row">
+                        <label>Context Injections</label>
+                        <code class="slot-tag">{{INJECTIONS}}</code>
                     </div>
-                    <div class="form-group">
-                        <label>🌐 Provider</label>
-                        <select id="peProvider" class="input-field" onchange="app.onProfileProviderChange()">
-                            <option value="openrouter">OpenRouter (direct, no proxy)</option>
-                            <option value="nvidia">NVIDIA NIM (needs proxy)</option>
-                            <option value="custom">Custom API (needs proxy)</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label>🔑 API Key</label>
-                        <input type="password" id="peKey" class="input-field" placeholder="your-api-key">
-                    </div>
-                    <div id="peBaseUrlGroup" class="form-group hidden">
-                        <label>🔗 API Base URL</label>
-                        <input type="text" id="peBaseUrl" class="input-field" placeholder="https://api.novita.ai/v3/openai">
-                    </div>
-                    <div id="peProxyGroup" class="form-group hidden">
-                        <label>🔗 CORS Proxy URL</label>
-                        <input type="text" id="peProxy" class="input-field" placeholder="https://novelforge-proxy.novelforge.workers.dev">
-                    </div>
-                    <div class="form-group">
-                        <label>🤖 Model</label>
-                        <input type="text" id="peModel" class="input-field" placeholder="deepseek/deepseek-v4-flash:free">
-                    </div>
-                    <div class="controls-row buttons-row">
-                        <button class="btn btn-primary" onclick="app.saveProfile()">💾 Save Profile</button>
-                        <button class="btn btn-ghost" onclick="app.hideProfileEditor()">Cancel</button>
-                    </div>
+                    <p class="field-hint">Toggleable prompt blocks (rules, summary format instructions, style reminders). Only enabled blocks enter <code>{{INJECTIONS}}</code>.</p>
+                    <div id="injectionsContainer"></div>
+                    <button class="btn btn-secondary btn-full" style="margin-top:0.5rem" onclick="app.showInjectionEditor()">
+                        + Add Injection
+                    </button>
                 </div>
 
-                <hr class="divider">
-
-                <!-- ====== GLOBAL SETTINGS ====== -->
-                <div class="form-group">
-                    <label>🔓 System Prompt / JB</label>
-                    <p class="field-hint">Your jailbreak or system instruction. Sent as the first system message.</p>
-                    <textarea id="jbPrompt" class="input-area" rows="8"
-                        placeholder="Paste your JB / system prompt here..."></textarea>
-                </div>
-
-                <div class="form-group">
-                    <label>📏 Max Tokens per Response</label>
-                    <input type="number" id="maxTokens" class="input-field" value="8192" min="256" max="16384">
-                </div>
-
-                <div class="form-group">
-                    <label>🌡️ Temperature</label>
-                    <input type="range" id="temperature" class="input-range" min="0" max="2" step="0.1" value="0.8">
-                    <span id="tempValue" class="range-value">0.8</span>
-                </div>
-
-                <button class="btn btn-primary btn-full" onclick="app.saveGlobalSettings()">
-                    💾 Save Global Settings
-                </button>
-
-                <hr class="divider">
-
-                <!-- ====== CONTEXT INJECTIONS ====== -->
-                <div class="form-group">
-                    <label>💉 Context Injections</label>
-                    <p class="field-hint">Custom system messages injected into every prompt. Toggle ON/OFF per injection. Only enabled ones are sent — nothing is auto-added behind your back.</p>
-                </div>
-                <div id="injectionsContainer"></div>
-                <button class="btn btn-secondary btn-full" style="margin-bottom:1rem" onclick="app.showInjectionEditor()">
-                    ➕ Add New Injection
-                </button>
-
-                <!-- Injection Editor (hidden by default) -->
-                <div id="injectionEditor" class="profile-editor hidden">
+                <div id="injectionEditor" class="editor-box hidden">
                     <h3 id="ieTitle">New Injection</h3>
                     <input type="hidden" id="ieId">
                     <div class="form-group">
-                        <label>📛 Name</label>
-                        <input type="text" id="ieName" class="input-field" placeholder="e.g. Anti-Repetition Rules">
+                        <label for="ieName">Name</label>
+                        <input type="text" id="ieName" class="input-field" placeholder="e.g. Appendable Summary Format">
                     </div>
                     <div class="form-group">
-                        <label>📝 Content</label>
-                        <p class="field-hint">This text is sent as a system message when enabled.</p>
-                        <textarea id="ieContent" class="input-area" rows="6"
-                            placeholder="Write the system instruction here..."></textarea>
+                        <label for="ieContent">Content</label>
+                        <textarea id="ieContent" class="input-area mono-sm" rows="7"
+                            placeholder="Exact text injected when enabled..."></textarea>
                     </div>
-                    <div class="controls-row buttons-row">
-                        <button class="btn btn-primary" onclick="app.saveInjection()">💾 Save</button>
+                    <div class="dock-actions">
+                        <button class="btn btn-primary" onclick="app.saveInjection()">Save Injection</button>
                         <button class="btn btn-ghost" onclick="app.hideInjectionEditor()">Cancel</button>
                     </div>
                 </div>
 
                 <hr class="divider">
 
-                <div class="danger-zone">
-                    <h3>📤 Export / Import</h3>
-                    <div class="controls-row buttons-row">
-                        <button class="btn btn-secondary" onclick="app.exportNovel()">📄 Export Novel (.txt)</button>
-                        <button class="btn btn-secondary" onclick="app.exportAll()">💾 Export All (JSON)</button>
+                <!-- Editable Prompt Blueprints -->
+                <div class="form-group">
+                    <div class="label-row">
+                        <label for="writerBlueprint">Writer Prompt Blueprint (Brain 3)</label>
+                        <button class="btn btn-ghost btn-sm" onclick="app.resetBlueprint('writer')">Reset Default</button>
                     </div>
-                    <div class="controls-row" style="margin-top:0.5rem">
-                        <label class="btn btn-ghost btn-full" style="cursor:pointer">
-                            📂 Import Project (JSON)
-                            <input type="file" id="importFile" accept=".json" style="display:none"
-                                onchange="app.importAll(event)">
+                    <p class="field-hint">Literally what gets copied when you click <strong>Copy Writer Prompt</strong>. Click any slot below to insert it.</p>
+                    <div class="slot-pills" id="writerSlotPills"></div>
+                    <textarea id="writerBlueprint" class="input-area mono-sm" rows="12"
+                        oninput="app.bindMetaField('writerBlueprint', this.value)"></textarea>
+                </div>
+
+                <div class="form-group">
+                    <div class="label-row">
+                        <label for="directorBlueprint">Director Packet Blueprint (Brain 2)</label>
+                        <button class="btn btn-ghost btn-sm" onclick="app.resetBlueprint('director')">Reset Default</button>
+                    </div>
+                    <p class="field-hint">Literally what gets copied when you click <strong>Copy Director Packet</strong> so Brain 2 can give you the next scene direction.</p>
+                    <div class="slot-pills" id="directorSlotPills"></div>
+                    <textarea id="directorBlueprint" class="input-area mono-sm" rows="9"
+                        oninput="app.bindMetaField('directorBlueprint', this.value)"></textarea>
+                </div>
+
+                <!-- Summary Split Markers -->
+                <div class="form-group">
+                    <label>Auto-Split Summary Markers</label>
+                    <p class="field-hint">Used by Paste Response to split prose and summary automatically. Match whatever markers you put in your summary injection.</p>
+                    <div class="two-col">
+                        <input type="text" id="summaryStartMarker" class="input-field mono-sm"
+                            placeholder="===SUMMARY_START==="
+                            oninput="app.bindMetaField('summaryStartMarker', this.value)">
+                        <input type="text" id="summaryEndMarker" class="input-field mono-sm"
+                            placeholder="===SUMMARY_END==="
+                            oninput="app.bindMetaField('summaryEndMarker', this.value)">
+                    </div>
+                </div>
+
+                <hr class="divider">
+
+                <!-- Raw AI Handoff Spec -->
+                <div class="form-group">
+                    <div class="label-row">
+                        <label>Raw AI Handoff / Site Format Spec</label>
+                        <button class="btn btn-primary btn-sm" onclick="app.copyHandoffSpec()">Copy Raw Handoff Spec</button>
+                    </div>
+                    <p class="field-hint">Generates a clean, self-contained spec of your exact workflow, blueprints, summary format, and active setup so you can hand it to any new AI chat in one paste.</p>
+                    <textarea id="handoffNotes" class="input-area" rows="3"
+                        placeholder="Optional custom notes to include in the handoff (e.g., novel tone rules, Brain 1/2/3 responsibilities, cast rules)..."
+                        oninput="app.bindMetaField('handoffNotes', this.value)"></textarea>
+                    <button class="btn btn-ghost btn-sm" style="margin-top:0.4rem" onclick="app.toggleHandoffPreview()">
+                        Preview Raw Spec
+                    </button>
+                    <pre id="handoffPreview" class="code-preview hidden"></pre>
+                </div>
+
+                <hr class="divider">
+
+                <!-- Export / Import -->
+                <div class="form-group">
+                    <label>Export &amp; Backup</label>
+                    <p class="field-hint">Backwards-compatible with older NovelForge JSON files. Lightweight backup skips images for small file size.</p>
+                    <div class="dock-actions wrap-actions">
+                        <button class="btn btn-secondary" onclick="app.exportNovel('txt')">Export Novel (.txt)</button>
+                        <button class="btn btn-secondary" onclick="app.exportNovel('md')">Export Novel (.md)</button>
+                        <button class="btn btn-secondary" onclick="app.exportAll(false)">Backup JSON (Text Only)</button>
+                        <button class="btn btn-secondary" onclick="app.exportAll(true)">Full Backup (+ Images)</button>
+                    </div>
+                    <div style="margin-top:0.5rem">
+                        <label class="btn btn-ghost btn-full" style="cursor:pointer;text-align:center;display:block">
+                            Import Project (JSON)
+                            <input type="file" id="importFile" accept=".json" style="display:none" onchange="app.importAll(event)">
                         </label>
                     </div>
-
-                    <hr class="divider">
-                    <h3>⚠️ Danger Zone</h3>
-                    <button class="btn btn-danger btn-full" onclick="app.clearNovel()">🗑️ Clear Novel (keep
-                        world)</button>
-                    <button class="btn btn-danger btn-full" style="margin-top:0.5rem" onclick="app.clearAll()">💣 Reset
-                        Everything</button>
                 </div>
+
+                <hr class="divider">
+
+                <div class="danger-zone">
+                    <h3>Danger Zone</h3>
+                    <div class="dock-actions">
+                        <button class="btn btn-danger" onclick="app.clearNovel()">Clear Novel &amp; Summary</button>
+                        <button class="btn btn-danger" onclick="app.clearAll()">Reset Everything</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- ============ CAST EDITOR MODAL ============ -->
+    <div id="castModal" class="modal-backdrop hidden" onclick="if(event.target===this) app.closeCastEditor()">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 id="ceTitle">Add Character</h3>
+                <button class="btn btn-ghost btn-sm" onclick="app.closeCastEditor()">Close</button>
+            </div>
+            <input type="hidden" id="ceId">
+            <div class="modal-body">
+                <div class="cast-editor-top">
+                    <div class="image-dropzone" id="ceDropzone" onclick="document.getElementById('ceImageInput').click()">
+                        <img id="ceImagePreview" class="hidden" alt="Character portrait">
+                        <div id="ceDropPlaceholder" class="drop-placeholder">
+                            <span>Click, drop, or Ctrl+V image</span>
+                        </div>
+                        <input type="file" id="ceImageInput" accept="image/*" style="display:none" onchange="app.handleCastImageFile(event)">
+                    </div>
+                    <div class="cast-editor-meta">
+                        <div class="form-group">
+                            <label for="ceName">Name</label>
+                            <input type="text" id="ceName" class="input-field" placeholder="e.g. Prof. Elowen Sylvaris">
+                        </div>
+                        <div class="form-group">
+                            <label for="ceTag">Role / Group Tag</label>
+                            <input type="text" id="ceTag" class="input-field" placeholder="e.g. Year 1 Teacher · High-Elf">
+                        </div>
+                        <label class="checkbox-row">
+                            <input type="checkbox" id="ceEnabled" checked>
+                            <span>Include in <code>{{CAST}}</code> prompt</span>
+                        </label>
+                        <button id="ceRemoveImgBtn" class="btn btn-ghost btn-sm hidden" style="margin-top:0.5rem" onclick="app.clearEditorImage()">
+                            Remove Portrait
+                        </button>
+                    </div>
+                </div>
+
+                <div class="form-group" style="margin-top:0.9rem">
+                    <label for="ceProfile">Character Sheet (Exact text sent to AI when enabled)</label>
+                    <textarea id="ceProfile" class="input-area" rows="9"
+                        placeholder="Appearance, body mark, weapon, ornament, IQ specialty, personality, backstory..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" onclick="app.saveCastMember()">Save Character</button>
+                <button class="btn btn-ghost" onclick="app.closeCastEditor()">Cancel</button>
             </div>
         </div>
     </div>
 
-    <script src="js/app.js?v=10"></script>
+    <!-- ============ IMAGE LIGHTBOX ============ -->
+    <div id="lightbox" class="modal-backdrop hidden" onclick="app.closeLightbox()">
+        <div class="lightbox-inner" onclick="event.stopPropagation()">
+            <img id="lightboxImg" src="" alt="Character reference">
+            <div class="lightbox-caption">
+                <div>
+                    <strong id="lightboxName"></strong>
+                    <span id="lightboxTag" class="muted-xs"></span>
+                </div>
+                <button class="btn btn-ghost btn-sm" onclick="app.closeLightbox()">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/app.js?v=11"></script>
 </body>
 
 </html>
