@@ -9,7 +9,7 @@
     <link
         href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Lora:ital,wght@0,400;0,600;1,400&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="css/styles.css?v=11">
+    <link rel="stylesheet" href="css/styles.css?v=12">
 </head>
 
 <body>
@@ -62,7 +62,7 @@
                     <span>Settings</span>
                 </button>
             </nav>
-            <div class="topbar-meta" id="topbarStats">0 words</div>
+            <div class="topbar-meta" id="topbarStats">0w · §0</div>
         </header>
 
         <!-- ============ NOVEL TAB ============ -->
@@ -82,19 +82,31 @@
                 <div id="novelOutput" class="novel-output">
                     <div class="empty-state">
                         <h3>Blank Manuscript</h3>
-                        <p>Set up your Cast and World, paste a scene direction from Brain 2 below, and copy your Writer prompt.</p>
+                        <p>Set up your Cast and World, paste a scene direction from Brain 2 below, then either stream via API or copy your Writer prompt.</p>
                     </div>
                 </div>
 
                 <!-- Workflow Dock -->
                 <div class="workflow-dock">
                     <div class="dock-inner">
+                        <div class="dock-meta-row">
+                            <span class="muted-xs">Scene Direction (<code>{{DIRECTION}}</code>)</span>
+                            <button type="button" id="activeApiBadge" class="api-badge" onclick="app.switchTab('settings')" title="Configure API profile in Settings">
+                                API: Not configured
+                            </button>
+                        </div>
                         <textarea id="sceneInput" class="input-area dock-direction" rows="2"
                             placeholder="Scene direction from Brain 2 (maps directly to {{DIRECTION}})..."
                             oninput="app.onDirectionInput()"></textarea>
 
                         <div class="dock-actions">
-                            <button class="btn btn-primary" onclick="app.copyBuiltPrompt('writer')">
+                            <button id="btnGenerateApi" class="btn btn-primary" onclick="app.generateViaAPI()">
+                                Stream (API)
+                            </button>
+                            <button id="btnStopApi" class="btn btn-danger hidden" onclick="app.stopStream()">
+                                Stop Stream
+                            </button>
+                            <button class="btn btn-secondary" onclick="app.copyBuiltPrompt('writer')">
                                 Copy Writer Prompt
                             </button>
                             <button class="btn btn-secondary" onclick="app.copyBuiltPrompt('director')">
@@ -103,7 +115,7 @@
                             <button class="btn btn-ghost" id="btnTogglePaste" onclick="app.togglePastePanel()">
                                 Paste Response
                             </button>
-                            <button class="btn btn-ghost btn-icon-only" onclick="app.undoLast()" title="Remove last section">
+                            <button class="btn btn-ghost" onclick="app.undoLast()" title="Remove last section">
                                 Undo
                             </button>
                         </div>
@@ -111,7 +123,7 @@
                         <!-- One-Paste Auto-Split Drawer -->
                         <div id="pastePanel" class="paste-drawer hidden">
                             <div class="paste-drawer-header">
-                                <span class="label-sm">Paste Full Writer Output</span>
+                                <span class="label-sm">Paste or Review Full Writer Output</span>
                                 <span id="splitStatusBadge" class="status-badge">Waiting for paste</span>
                             </div>
                             <textarea id="pasteRawInput" class="input-area mono-sm" rows="5"
@@ -236,7 +248,7 @@
             <div class="panel-scroll">
                 <div class="panel-header">
                     <h2>Rolling Context &amp; Live Preview</h2>
-                    <p class="panel-desc">Track story length, edit your appendable log, and inspect the exact text copied to your clipboard.</p>
+                    <p class="panel-desc">Track story length, edit your appendable log, and inspect the exact text sent to clipboard or API.</p>
                 </div>
 
                 <div class="stats-grid">
@@ -260,10 +272,10 @@
 
                 <div class="form-group">
                     <div class="label-row">
-                        <label for="recentProseCount">Recent Prose Sliding Window</label>
+                        <label>Recent Prose Sliding Window</label>
                         <code class="slot-tag">{{RECENT_PROSE}}</code>
                     </div>
-                    <p class="field-hint">Include the last N sections verbatim in fresh Writer chats to preserve prose rhythm and seamless transitions.</p>
+                    <p class="field-hint">Include the last N sections verbatim to preserve prose rhythm and seamless transitions.</p>
                     <div class="segmented" id="recentProseSelector">
                         <button class="seg-btn" data-val="0" onclick="app.setRecentProseCount(0)">Off (0)</button>
                         <button class="seg-btn" data-val="1" onclick="app.setRecentProseCount(1)">Last 1</button>
@@ -277,7 +289,7 @@
                         <label for="rollingSummary">Rolling Story Summary</label>
                         <code class="slot-tag">{{SUMMARY}}</code>
                     </div>
-                    <p class="field-hint">Appendable chronological log. New entries auto-append at the bottom when you use Paste Response.</p>
+                    <p class="field-hint">Appendable chronological log. New entries auto-append at the bottom from Paste Response or Stream (API).</p>
                     <textarea id="rollingSummary" class="input-area mono-sm" rows="12"
                         placeholder="[§1 | Year 1, Day 1 | Academy Gate]&#10;- Events: ...&#10;- Clues &amp; Secrets: ...&#10;- Dynamics: ...&#10;- End State: ..."
                         oninput="app.bindMetaField('rollingSummary', this.value)"></textarea>
@@ -285,14 +297,15 @@
 
                 <div class="form-group">
                     <div class="label-row">
-                        <label>Exact Clipboard Preview</label>
+                        <label>Exact Output Preview</label>
                         <div class="toolbar-group">
-                            <button class="btn btn-ghost btn-sm" onclick="app.refreshPreview('writer')">Preview Writer</button>
-                            <button class="btn btn-ghost btn-sm" onclick="app.refreshPreview('director')">Preview Director</button>
+                            <button class="btn btn-ghost btn-sm" onclick="app.refreshPreview('writer')">Copy Writer</button>
+                            <button class="btn btn-ghost btn-sm" onclick="app.refreshPreview('director')">Copy Director</button>
+                            <button class="btn btn-ghost btn-sm" onclick="app.refreshPreview('api')">API Payload</button>
                             <button class="btn btn-ghost btn-sm" onclick="app.hidePreview()">Hide</button>
                         </div>
                     </div>
-                    <p class="field-hint">100% literal output — nothing hidden is ever added outside your blueprint.</p>
+                    <p class="field-hint">100% literal output — nothing hidden is ever added outside your blueprint and system instructions.</p>
                     <pre id="contextPreview" class="code-preview hidden"></pre>
                 </div>
             </div>
@@ -302,19 +315,137 @@
         <section id="tab-settings" class="tab-content">
             <div class="panel-scroll">
                 <div class="panel-header">
-                    <h2>Prompt Blueprints &amp; Settings</h2>
-                    <p class="panel-desc">Full transparency. Edit every instruction, slot layout, marker, and handoff spec.</p>
+                    <h2>API, Blueprints &amp; Settings</h2>
+                    <p class="panel-desc">Full transparency across manual copy mode and direct SSE API streaming.</p>
                 </div>
 
-                <!-- System Prompt -->
+                <!-- ====== API PROFILES & STREAMING ====== -->
+                <div class="section-heading-row">
+                    <h3>API Configuration (SSE Streaming)</h3>
+                </div>
+
+                <div class="form-group">
+                    <label for="activeApiProfile">Active Writing Profile</label>
+                    <select id="activeApiProfile" class="input-field" onchange="app.setActiveApiProfile(this.value)"></select>
+                </div>
+
+                <div id="profileCards"></div>
+                <button class="btn btn-secondary btn-full" style="margin-bottom:1rem" onclick="app.showProfileEditor()">
+                    + Add API Profile
+                </button>
+
+                <!-- Profile Editor -->
+                <div id="profileEditor" class="editor-box hidden">
+                    <h3 id="profileEditorTitle">New API Profile</h3>
+                    <input type="hidden" id="peId">
+                    <div class="two-col">
+                        <div class="form-group">
+                            <label for="peName">Profile Name</label>
+                            <input type="text" id="peName" class="input-field" placeholder="e.g. AI Studio Primary">
+                        </div>
+                        <div class="form-group">
+                            <label for="peProvider">Provider</label>
+                            <select id="peProvider" class="input-field" onchange="app.onProfileProviderChange()">
+                                <option value="aistudio">Google AI Studio (Gemini — Direct SSE)</option>
+                                <option value="openrouter">OpenRouter (Direct SSE)</option>
+                                <option value="nvidia">NVIDIA NIM (Proxy SSE)</option>
+                                <option value="custom">Custom OpenAI-Compatible</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="two-col">
+                        <div class="form-group">
+                            <label for="peModel">Model ID</label>
+                            <input type="text" id="peModel" class="input-field mono-sm" placeholder="e.g. gemini-2.5-pro">
+                        </div>
+                        <div class="form-group">
+                            <label for="peKey">API Key (Stored locally in IndexedDB)</label>
+                            <input type="password" id="peKey" class="input-field mono-sm" placeholder="AIza... or sk-...">
+                        </div>
+                    </div>
+                    <div id="peBaseUrlGroup" class="form-group hidden">
+                        <label for="peBaseUrl">API Base URL</label>
+                        <input type="text" id="peBaseUrl" class="input-field mono-sm" placeholder="https://api.example.com/v1">
+                    </div>
+                    <div id="peProxyGroup" class="form-group hidden">
+                        <label for="peProxy">CORS Proxy URL (optional for Custom)</label>
+                        <input type="text" id="peProxy" class="input-field mono-sm" placeholder="https://your-worker.workers.dev">
+                    </div>
+                    <div class="dock-actions">
+                        <button class="btn btn-primary" onclick="app.saveProfile()">Save Profile</button>
+                        <button class="btn btn-ghost" onclick="app.hideProfileEditor()">Cancel</button>
+                    </div>
+                </div>
+
+                <!-- Generation Parameters -->
+                <div class="params-grid">
+                    <div class="form-group">
+                        <div class="label-row">
+                            <label for="apiTemp">Temperature</label>
+                            <span id="apiTempVal" class="mono-xs accent-txt">0.85</span>
+                        </div>
+                        <input type="range" id="apiTemp" class="input-range" min="0" max="2" step="0.05" value="0.85"
+                            oninput="app.updateRangeMeta('temperature', this.value, 'apiTempVal')">
+                    </div>
+                    <div class="form-group">
+                        <div class="label-row">
+                            <label for="apiTopP">Top P</label>
+                            <span id="apiTopPVal" class="mono-xs accent-txt">0.95</span>
+                        </div>
+                        <input type="range" id="apiTopP" class="input-range" min="0" max="1" step="0.05" value="0.95"
+                            oninput="app.updateRangeMeta('topP', this.value, 'apiTopPVal')">
+                    </div>
+                    <div class="form-group">
+                        <label for="apiMaxTokens">Max Output Tokens</label>
+                        <input type="number" id="apiMaxTokens" class="input-field mono-sm" min="256" max="65536" value="8192"
+                            oninput="app.bindMetaField('maxTokens', parseInt(this.value) || 8192)">
+                    </div>
+                    <div class="form-group">
+                        <label for="apiThinkingBudget">Gemini Thinking Budget</label>
+                        <input type="number" id="apiThinkingBudget" class="input-field mono-sm" min="0" max="32768"
+                            placeholder="Blank = model default"
+                            oninput="app.bindMetaField('thinkingBudget', this.value === '' ? '' : parseInt(this.value))">
+                    </div>
+                </div>
+
+                <div class="form-group toggle-stack">
+                    <label class="checkbox-row">
+                        <input type="checkbox" id="apiUseNativeSystem"
+                            onchange="app.bindMetaField('useNativeSystemInstruction', this.checked)">
+                        <span>Send <code>System Instructions</code> via native API <code>systemInstruction</code> (and omit <code>{{SYSTEM}}</code> from User turn so it isn't duplicated)</span>
+                    </label>
+                    <label class="checkbox-row">
+                        <input type="checkbox" id="apiAutoCommit"
+                            onchange="app.bindMetaField('autoCommitStream', this.checked)">
+                        <span>Auto-commit completed SSE stream to Novel &amp; auto-append summary (uncheck to review in Split Drawer first)</span>
+                    </label>
+                </div>
+
+                <!-- Google AI Studio Safety Settings -->
+                <div class="form-group safety-box">
+                    <div class="label-row">
+                        <label>Google AI Studio Safety Settings (Block Thresholds)</label>
+                        <div class="toolbar-group">
+                            <button type="button" class="btn btn-ghost btn-sm" onclick="app.setAllSafety('BLOCK_NONE')">All BLOCK_NONE</button>
+                            <button type="button" class="btn btn-ghost btn-sm" onclick="app.setAllSafety('OFF')">All OFF</button>
+                            <button type="button" class="btn btn-ghost btn-sm" onclick="app.resetSafetyDefaults()">Defaults</button>
+                        </div>
+                    </div>
+                    <p class="field-hint">Sent inside <code>safetySettings</code> on Google AI Studio calls. Use <code>BLOCK_NONE</code> or <code>OFF</code> to disable blocking; <code>OMIT</code> skips sending that category.</p>
+                    <div id="safetyContainer" class="safety-grid"></div>
+                </div>
+
+                <hr class="divider">
+
+                <!-- System Instructions -->
                 <div class="form-group">
                     <div class="label-row">
-                        <label for="jbPrompt">System Prompt</label>
+                        <label for="jbPrompt">System Instructions (AI Studio / System Prompt)</label>
                         <code class="slot-tag">{{SYSTEM}}</code>
                     </div>
-                    <p class="field-hint">Your core system prompt / persona instructions.</p>
-                    <textarea id="jbPrompt" class="input-area" rows="6"
-                        placeholder="Paste your system instructions here..."
+                    <p class="field-hint">Sent as native <code>systemInstruction</code> in AI Studio API mode, and inserted at <code>{{SYSTEM}}</code> in Copy mode.</p>
+                    <textarea id="jbPrompt" class="input-area" rows="7"
+                        placeholder="Paste your AI Studio system instructions here..."
                         oninput="app.bindMetaField('jbPrompt', this.value)"></textarea>
                 </div>
 
@@ -356,10 +487,10 @@
                 <!-- Editable Prompt Blueprints -->
                 <div class="form-group">
                     <div class="label-row">
-                        <label for="writerBlueprint">Writer Prompt Blueprint (Brain 3)</label>
+                        <label for="writerBlueprint">Writer Prompt Blueprint (Brain 3 &amp; API)</label>
                         <button class="btn btn-ghost btn-sm" onclick="app.resetBlueprint('writer')">Reset Default</button>
                     </div>
-                    <p class="field-hint">Literally what gets copied when you click <strong>Copy Writer Prompt</strong>. Click any slot below to insert it.</p>
+                    <p class="field-hint">Literally what gets sent when you click <strong>Stream (API)</strong> or <strong>Copy Writer Prompt</strong>. Click any slot to insert.</p>
                     <div class="slot-pills" id="writerSlotPills"></div>
                     <textarea id="writerBlueprint" class="input-area mono-sm" rows="12"
                         oninput="app.bindMetaField('writerBlueprint', this.value)"></textarea>
@@ -379,7 +510,7 @@
                 <!-- Summary Split Markers -->
                 <div class="form-group">
                     <label>Auto-Split Summary Markers</label>
-                    <p class="field-hint">Used by Paste Response to split prose and summary automatically. Match whatever markers you put in your summary injection.</p>
+                    <p class="field-hint">Used by Paste Response and Stream (API) to split prose and summary automatically.</p>
                     <div class="two-col">
                         <input type="text" id="summaryStartMarker" class="input-field mono-sm"
                             placeholder="===SUMMARY_START==="
@@ -398,7 +529,7 @@
                         <label>Raw AI Handoff / Site Format Spec</label>
                         <button class="btn btn-primary btn-sm" onclick="app.copyHandoffSpec()">Copy Raw Handoff Spec</button>
                     </div>
-                    <p class="field-hint">Generates a clean, self-contained spec of your exact workflow, blueprints, summary format, and active setup so you can hand it to any new AI chat in one paste.</p>
+                    <p class="field-hint">Generates a clean, self-contained spec of your exact workflow, blueprints, summary format, and active setup (keys excluded) for any new AI chat.</p>
                     <textarea id="handoffNotes" class="input-area" rows="3"
                         placeholder="Optional custom notes to include in the handoff (e.g., novel tone rules, Brain 1/2/3 responsibilities, cast rules)..."
                         oninput="app.bindMetaField('handoffNotes', this.value)"></textarea>
@@ -504,7 +635,7 @@
         </div>
     </div>
 
-    <script src="js/app.js?v=11"></script>
+    <script src="js/app.js?v=12"></script>
 </body>
 
 </html>
